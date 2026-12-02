@@ -1,5 +1,17 @@
 [
   {
+    "id": "game-1796200704713",
+    "title": "1",
+    "genre": [
+      "1"
+    ],
+    "status": "已通关",
+    "rating": 10,
+    "finishDate": "2026-12",
+    "cover": "./covers/1_394363.webp",
+    "review": ""
+  },
+  {
     "id": "game-1796200231217",
     "title": "交响乐之雨",
     "genre": [
