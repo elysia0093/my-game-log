@@ -1,8 +1,24 @@
 [
   {
+    "id": "game-1796200231217",
+    "title": "交响乐之雨",
+    "genre": [
+      "GALGAME"
+    ],
+    "status": "已通关",
+    "rating": 5,
+    "finishDate": "2026-05",
+    "cover": "https://lain.bgm.tv/r/400/pic/cover/l/20/8e/1143_Z54Z6.jpg",
+    "review": ""
+  },
+  {
     "id": "hsr-2026",
     "title": "崩坏：星穹铁道",
-    "genre": ["回合制RPG", "二次元", "剧情"],
+    "genre": [
+      "回合制RPG",
+      "二次元",
+      "剧情"
+    ],
     "status": "在玩",
     "rating": 8,
     "finishDate": "2026-11",
