@@ -1,0 +1,32 @@
+[
+  {
+    "id": "hsr-2026",
+    "title": "崩坏：星穹铁道",
+    "genre": ["回合制RPG", "二次元", "剧情"],
+    "status": "在玩",
+    "rating": 8,
+    "finishDate": "2026-11",
+    "cover": "https://lain.bgm.tv/r/400/pic/crt/l/5a/37/109857_crt_VFzLw.jpg?r=1676601303",
+    "review": "剧情演出和音乐都很棒，长草期正好清清支线。"
+  },
+  {
+    "id": "p5r-2026",
+    "title": "女神异闻录5 皇家版",
+    "genre": "JRPG",
+    "status": "已通关",
+    "rating": 10,
+    "finishDate": "2026-08",
+    "cover": "./covers/p5r.svg",
+    "review": "美术风格独一档，一百多个小时完全没觉得腻！"
+  },
+  {
+    "id": "totk-2025",
+    "title": "塞尔达传说：王国之泪",
+    "genre": "动作冒险",
+    "status": "已通关",
+    "rating": 9.5,
+    "finishDate": "2025-12",
+    "cover": "./covers/totk.svg",
+    "review": "自由度拉满，光是拼装左纳乌装置就玩了好几十个小时。"
+  }
+]

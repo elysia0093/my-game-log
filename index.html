@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我的游戏库</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-top">
+      <div>
+        <h1>我的游戏库</h1>
+        <p id="statsBar" class="stats">加载中...</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="openSettingsBtn" class="btn btn-secondary">GitHub 设置</button>
+        <button type="button" id="openAddBtn" class="btn btn-primary">+ 新增游戏</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <input
+        type="search"
+        id="searchInput"
+        placeholder="搜索游戏名、类型或短评..."
+        aria-label="搜索游戏"
+      />
+      <select id="genreFilter" aria-label="按类型筛选">
+        <option value="all">全部类型</option>
+      </select>
+      <select id="statusFilter" aria-label="按状态筛选">
+        <option value="all">全部状态</option>
+        <option value="已通关">已通关</option>
+        <option value="在玩">在玩</option>
+        <option value="搁置">搁置</option>
+        <option value="想玩">想玩</option>
+      </select>
+      <select id="sortSelect" aria-label="排序方式">
+        <option value="date-desc">按日期（最新）</option>
+        <option value="rating-desc">按评分（最高）</option>
+        <option value="title-asc">按名称（A-Z）</option>
+      </select>
+    </div>
+  </header>
+
+  <main>
+    <div id="notice" class="notice hidden"></div>
+    <section id="gameGrid" class="grid" aria-live="polite"></section>
+  </main>
+
+  <!-- GitHub 同步设置弹窗 -->
+  <dialog id="settingsDialog" class="modal">
+    <form id="settingsForm" class="modal-form">
+      <h2>GitHub 仓库设置</h2>
+      <p class="modal-tip">配置仅保存在你当前浏览器的本地存储中，不会上传到代码库。</p>
+
+      <label>
+        GitHub 用户名 (Owner)
+        <input type="text" id="ghOwner" placeholder="例如：your-name" required />
+      </label>
+      <label>
+        仓库名 (Repo)
+        <input type="text" id="ghRepo" placeholder="例如：my-game-log" required />
+      </label>
+      <label>
+        分支名 (Branch)
+        <input type="text" id="ghBranch" value="main" required />
+      </label>
+      <label>
+        Fine-grained Token（仅需当前仓库 Contents 读写权限）
+        <input type="password" id="ghToken" placeholder="github_pat_..." required />
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" id="clearSettingsBtn" class="btn btn-danger">清除配置</button>
+        <div class="modal-actions-right">
+          <button type="button" class="btn btn-secondary" data-close>取消</button>
+          <button type="submit" class="btn btn-primary">保存设置</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 新增游戏弹窗 -->
+  <dialog id="addGameDialog" class="modal">
+    <form id="addGameForm" class="modal-form">
+      <h2>新增游戏记录</h2>
+
+      <label>
+        游戏名称 *
+        <input type="text" id="gameTitle" placeholder="例如：崩坏：星穹铁道" required />
+      </label>
+
+      <label>
+        游戏类型（多个标签用中文或英文逗号隔开） *
+        <input type="text" id="gameGenres" placeholder="例如：JRPG, 回合制, 剧情" required />
+      </label>
+
+      <div class="form-row">
+        <label>
+          状态
+          <select id="gameStatus">
+            <option value="已通关">已通关</option>
+            <option value="在玩">在玩</option>
+            <option value="搁置">搁置</option>
+            <option value="想玩">想玩</option>
+          </select>
+        </label>
+        <label>
+          评分 (0 - 10)
+          <input type="number" id="gameRating" min="0" max="10" step="0.5" value="8" required />
+        </label>
+        <label>
+          记录日期
+          <input type="month" id="gameDate" required />
+        </label>
+      </div>
+
+      <fieldset class="cover-fieldset">
+        <legend>封面图方式</legend>
+        <div class="radio-group">
+          <label class="radio-label">
+            <input type="radio" name="coverMode" value="upload" checked />
+            上传本地图片（存入 covers/）
+          </label>
+          <label class="radio-label">
+            <input type="radio" name="coverMode" value="url" />
+            直接输入图片 URL
+          </label>
+        </div>
+
+        <div id="coverUploadBox">
+          <input type="file" id="gameCoverFile" accept="image/*" />
+          <small class="field-hint">
+            会自动压缩为轻量格式，并按「游戏名_随机数」保存到仓库的 covers/ 目录。
+          </small>
+        </div>
+
+        <div id="coverUrlBox" class="hidden">
+          <input type="url" id="gameCoverUrl" placeholder="https://example.com/cover.jpg" />
+        </div>
+
+        <img id="coverPreview" class="cover-preview hidden" alt="封面预览" />
+      </fieldset>
+
+      <label>
+        短评
+        <textarea id="gameReview" rows="3" placeholder="写点游玩感受吧..."></textarea>
+      </label>
+
+      <p id="formStatus" class="form-status hidden"></p>
+
+      <div class="modal-actions modal-actions-right">
+        <button type="button" class="btn btn-secondary" data-close>取消</button>
+        <button type="submit" id="submitGameBtn" class="btn btn-primary">提交并同步到 GitHub</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./app.js"></script>
+</body>
+</html>
