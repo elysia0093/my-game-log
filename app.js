@@ -1,5 +1,6 @@
 let allGames = [];
 const GH_CONFIG_KEY = 'game_log_github_config';
+const DEFAULT_COVER_PATH = './covers/titles.png';
 
 const gridEl = document.getElementById('gameGrid');
 const statsEl = document.getElementById('statsBar');
@@ -14,6 +15,8 @@ const settingsDialog = document.getElementById('settingsDialog');
 const addGameDialog = document.getElementById('addGameDialog');
 const settingsForm = document.getElementById('settingsForm');
 const addGameForm = document.getElementById('addGameForm');
+const gameDialogTitle = document.getElementById('gameDialogTitle');
+const coverKeepLabel = document.getElementById('coverKeepLabel');
 const coverUploadBox = document.getElementById('coverUploadBox');
 const coverUrlBox = document.getElementById('coverUrlBox');
 const coverFileInput = document.getElementById('gameCoverFile');
@@ -21,6 +24,10 @@ const coverUrlInput = document.getElementById('gameCoverUrl');
 const coverPreview = document.getElementById('coverPreview');
 const formStatusEl = document.getElementById('formStatus');
 const submitGameBtn = document.getElementById('submitGameBtn');
+
+let editingGame = null;
+let previewObjectUrl = null;
+let dialogCloseTimer = null;
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -91,6 +98,7 @@ function renderGames(list) {
 
   gridEl.innerHTML = list
     .map((game) => {
+      const id = escapeHtml(game.id);
       const title = escapeHtml(game.title);
       const genres = getGenres(game);
       const genreBadges = genres
@@ -99,14 +107,15 @@ function renderGames(list) {
       const status = escapeHtml(game.status);
       const review = escapeHtml(game.review);
       const finishDate = escapeHtml(game.finishDate || '未记录日期');
-      const cover = escapeHtml(game._localPreview || game.cover);
+      const cover = escapeHtml(game._localPreview || game.cover || DEFAULT_COVER_PATH);
       const rating = Number.isFinite(Number(game.rating)) ? Number(game.rating) : '-';
 
       return `
         <article class="card">
-          <div class="cover-wrap">
+          <div class="cover-wrap" data-edit-id="${id}" role="button" tabindex="0" title="点击修改游戏信息" aria-label="修改 ${title}">
             <img src="${cover}" alt="${title} 封面" loading="lazy" />
             <span class="rating-badge"><span class="star">★</span>${rating}/10</span>
+            <span class="cover-edit-hint">点击修改</span>
           </div>
           <div class="card-body">
             <h2>${title}</h2>
@@ -306,52 +315,168 @@ document.getElementById('clearSettingsBtn').addEventListener('click', () => {
   settingsDialog.close();
 });
 
-document.getElementById('openAddBtn').addEventListener('click', () => {
-  addGameForm.reset();
+function getCurrentYearMonth() {
   const now = new Date();
-  const yyyyMm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  document.getElementById('gameDate').value = yyyyMm;
-  coverUploadBox.classList.remove('hidden');
-  coverUrlBox.classList.add('hidden');
-  coverPreview.classList.add('hidden');
-  coverPreview.src = '';
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function clearDialogCloseTimer() {
+  if (dialogCloseTimer) {
+    clearTimeout(dialogCloseTimer);
+    dialogCloseTimer = null;
+  }
+}
+
+function revokePreviewObjectUrl() {
+  if (previewObjectUrl) {
+    URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = null;
+  }
+}
+
+function setCoverPreview(src) {
+  if (src) {
+    coverPreview.src = src;
+    coverPreview.classList.remove('hidden');
+  } else {
+    coverPreview.classList.add('hidden');
+    coverPreview.removeAttribute('src');
+  }
+}
+
+function setCoverMode(mode) {
+  const radio = document.querySelector(`input[name="coverMode"][value="${mode}"]`);
+  if (radio) {
+    radio.checked = true;
+  }
+
+  const isUpload = mode === 'upload';
+  const isUrl = mode === 'url';
+
+  coverUploadBox.classList.toggle('hidden', !isUpload);
+  coverUrlBox.classList.toggle('hidden', !isUrl);
+  coverFileInput.disabled = !isUpload;
+  coverUrlInput.disabled = !isUrl;
+
+  if (mode === 'keep') {
+    setCoverPreview(editingGame ? editingGame._localPreview || editingGame.cover : '');
+  } else if (isUpload) {
+    const file = coverFileInput.files[0];
+    if (file) {
+      revokePreviewObjectUrl();
+      previewObjectUrl = URL.createObjectURL(file);
+      setCoverPreview(previewObjectUrl);
+    } else {
+      setCoverPreview('');
+    }
+  } else {
+    setCoverPreview(coverUrlInput.value.trim());
+  }
+}
+
+function openAddDialog() {
+  clearDialogCloseTimer();
+  revokePreviewObjectUrl();
+  editingGame = null;
+  addGameForm.reset();
+  gameDialogTitle.textContent = '新增游戏记录';
+  submitGameBtn.textContent = '提交并同步到 GitHub';
+  coverKeepLabel.classList.add('hidden');
+  document.getElementById('gameDate').value = getCurrentYearMonth();
+  setCoverMode('upload');
   formStatusEl.classList.add('hidden');
   addGameDialog.showModal();
+}
+
+function openEditDialog(gameId) {
+  const game = allGames.find((g) => String(g.id) === String(gameId));
+  if (!game) return;
+
+  clearDialogCloseTimer();
+  revokePreviewObjectUrl();
+  editingGame = game;
+  addGameForm.reset();
+
+  gameDialogTitle.textContent = '修改游戏记录';
+  submitGameBtn.textContent = '保存修改并同步到 GitHub';
+  coverKeepLabel.classList.remove('hidden');
+
+  document.getElementById('gameTitle').value = game.title || '';
+  const genreText = Array.isArray(game.genre)
+    ? game.genre.map((g) => String(g).trim()).filter(Boolean).join(', ')
+    : String(game.genre || '').trim();
+  document.getElementById('gameGenres').value = genreText;
+
+  const statusSelect = document.getElementById('gameStatus');
+  const hasStatusOption = Array.from(statusSelect.options).some((opt) => opt.value === game.status);
+  statusSelect.value = hasStatusOption ? game.status : statusSelect.options[0].value;
+
+  document.getElementById('gameRating').value =
+    game.rating !== '' && game.rating != null && Number.isFinite(Number(game.rating))
+      ? Number(game.rating)
+      : 8;
+
+  const rawDate = String(game.finishDate || '');
+  document.getElementById('gameDate').value = /^\d{4}-\d{2}/.test(rawDate)
+    ? rawDate.slice(0, 7)
+    : getCurrentYearMonth();
+
+  document.getElementById('gameReview').value = game.review || '';
+  coverUrlInput.value = /^https?:\/\//i.test(String(game.cover || '')) ? game.cover : '';
+
+  setCoverMode('keep');
+  formStatusEl.classList.add('hidden');
+  addGameDialog.showModal();
+}
+
+document.getElementById('openAddBtn').addEventListener('click', openAddDialog);
+
+addGameDialog.addEventListener('close', () => {
+  clearDialogCloseTimer();
+  revokePreviewObjectUrl();
+  editingGame = null;
+});
+
+// 点击游戏封面打开修改弹窗
+gridEl.addEventListener('click', (e) => {
+  const wrap = e.target.closest('.cover-wrap[data-edit-id]');
+  if (!wrap) return;
+  openEditDialog(wrap.dataset.editId);
+});
+
+gridEl.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const wrap = e.target.closest('.cover-wrap[data-edit-id]');
+  if (!wrap) return;
+  e.preventDefault();
+  openEditDialog(wrap.dataset.editId);
 });
 
 // 切换上传方式
 document.querySelectorAll('input[name="coverMode"]').forEach((radio) => {
   radio.addEventListener('change', (e) => {
-    const isUpload = e.target.value === 'upload';
-    coverUploadBox.classList.toggle('hidden', !isUpload);
-    coverUrlBox.classList.toggle('hidden', isUpload);
-    coverPreview.classList.add('hidden');
+    setCoverMode(e.target.value);
   });
 });
 
 // 本地选图预览
 coverFileInput.addEventListener('change', () => {
   const file = coverFileInput.files[0];
+  revokePreviewObjectUrl();
   if (!file) {
-    coverPreview.classList.add('hidden');
+    setCoverPreview('');
     return;
   }
-  coverPreview.src = URL.createObjectURL(file);
-  coverPreview.classList.remove('hidden');
+  previewObjectUrl = URL.createObjectURL(file);
+  setCoverPreview(previewObjectUrl);
 });
 
 // URL 封面预览
 coverUrlInput.addEventListener('input', () => {
-  const url = coverUrlInput.value.trim();
-  if (url) {
-    coverPreview.src = url;
-    coverPreview.classList.remove('hidden');
-  } else {
-    coverPreview.classList.add('hidden');
-  }
+  setCoverPreview(coverUrlInput.value.trim());
 });
 
-// 提交表单 -> 上传封面 -> 更新 data/games.json
+// 提交表单 -> 上传封面（如有） -> 更新 data/games.json
 addGameForm.addEventListener('submit', async (e) => {
   e.preventDefault();
 
@@ -372,6 +497,8 @@ addGameForm.addEventListener('submit', async (e) => {
   const finishDate = document.getElementById('gameDate').value;
   const review = document.getElementById('gameReview').value.trim();
   const coverMode = document.querySelector('input[name="coverMode"]:checked').value;
+  const targetEditGame = editingGame;
+  const isEdit = Boolean(targetEditGame);
 
   if (!genres.length) {
     setFormStatus('请至少填写一个游戏类型。', 'error');
@@ -384,30 +511,31 @@ addGameForm.addEventListener('submit', async (e) => {
     let coverPath = '';
     let localPreview = '';
 
-    if (coverMode === 'upload') {
+    if (coverMode === 'keep' && isEdit) {
+      coverPath = targetEditGame.cover || DEFAULT_COVER_PATH;
+      localPreview = targetEditGame._localPreview || '';
+    } else if (coverMode === 'upload') {
       const file = coverFileInput.files[0];
-      if (!file) {
-        throw new Error('请选择一张要上传的封面图片');
-      }
-      setFormStatus('正在压缩图片并上传到 covers/ 目录...');
-      const { base64, ext, dataUrl } = await compressImageToBase64(file);
-      const filename = buildSafeFilename(title, ext);
-      coverPath = `./covers/${filename}`;
-      localPreview = dataUrl;
+      if (file) {
+        setFormStatus('正在压缩图片并上传到 covers/ 目录...');
+        const { base64, ext, dataUrl } = await compressImageToBase64(file);
+        const filename = buildSafeFilename(title, ext);
+        coverPath = `./covers/${filename}`;
+        localPreview = dataUrl;
 
-      await githubApi(config, `covers/${encodeURIComponent(filename)}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          message: `Add cover: ${filename}`,
-          content: base64,
-          branch: config.branch,
-        }),
-      });
-    } else {
-      coverPath = coverUrlInput.value.trim();
-      if (!coverPath) {
-        throw new Error('请输入有效的图片 URL');
+        await githubApi(config, `covers/${encodeURIComponent(filename)}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            message: `${isEdit ? 'Update' : 'Add'} cover: ${filename}`,
+            content: base64,
+            branch: config.branch,
+          }),
+        });
+      } else {
+        coverPath = DEFAULT_COVER_PATH;
       }
+    } else {
+      coverPath = coverUrlInput.value.trim() || DEFAULT_COVER_PATH;
     }
 
     setFormStatus('正在拉取最新的 data/games.json...');
@@ -417,42 +545,79 @@ addGameForm.addEventListener('submit', async (e) => {
     );
     const currentList = JSON.parse(base64ToUtf8(remoteJson.content));
 
-    const newGame = {
-      id: `game-${Date.now()}`,
-      title,
-      genre: genres,
-      status,
-      rating,
-      finishDate,
-      cover: coverPath,
-      review,
-    };
+    let savedId = '';
+    if (isEdit) {
+      const idx = currentList.findIndex((item) => String(item.id) === String(targetEditGame.id));
+      if (idx === -1) {
+        throw new Error('未在远程仓库中找到该游戏记录，可能已被删除');
+      }
+      const updatedGame = {
+        ...currentList[idx],
+        title,
+        genre: genres,
+        status,
+        rating,
+        finishDate,
+        cover: coverPath,
+        review,
+      };
+      currentList[idx] = updatedGame;
+      savedId = updatedGame.id;
+    } else {
+      const newGame = {
+        id: `game-${Date.now()}`,
+        title,
+        genre: genres,
+        status,
+        rating,
+        finishDate,
+        cover: coverPath,
+        review,
+      };
+      currentList.unshift(newGame);
+      savedId = newGame.id;
+    }
 
-    currentList.unshift(newGame);
-
-    setFormStatus('正在提交新的游戏记录到 GitHub...');
+    setFormStatus(isEdit ? '正在提交修改后的游戏记录到 GitHub...' : '正在提交新的游戏记录到 GitHub...');
     await githubApi(config, 'data/games.json', {
       method: 'PUT',
       body: JSON.stringify({
-        message: `Add game: ${title}`,
+        message: `${isEdit ? 'Update' : 'Add'} game: ${title}`,
         content: utf8ToBase64(JSON.stringify(currentList, null, 2)),
         sha: remoteJson.sha,
         branch: config.branch,
       }),
     });
 
-    // 立即更新当前页面展示（新图用本地预览图顶上，不用傻等 Pages 部署）
-    allGames = currentList.map((item) =>
-      item.id === newGame.id && localPreview
-        ? { ...item, _localPreview: localPreview }
-        : item
+    // 立即更新当前页面展示（新图用本地预览图顶上，并保留其他未部署图片的本地预览）
+    const existingPreviews = new Map(
+      allGames
+        .filter((item) => item._localPreview)
+        .map((item) => [String(item.id), { cover: item.cover, preview: item._localPreview }])
     );
+
+    allGames = currentList.map((item) => {
+      if (String(item.id) === String(savedId)) {
+        return localPreview ? { ...item, _localPreview: localPreview } : item;
+      }
+      const prev = existingPreviews.get(String(item.id));
+      if (prev && prev.cover === item.cover) {
+        return { ...item, _localPreview: prev.preview };
+      }
+      return item;
+    });
     populateGenreFilter(allGames);
     updateStats(allGames);
     applyFilters();
 
-    setFormStatus('同步成功！GitHub Pages 会在约 30～60 秒后完成自动部署。', 'success');
-    setTimeout(() => addGameDialog.close(), 1200);
+    setFormStatus(
+      isEdit
+        ? '修改已同步！GitHub Pages 会在约 30～60 秒后完成自动部署。'
+        : '同步成功！GitHub Pages 会在约 30～60 秒后完成自动部署。',
+      'success'
+    );
+    clearDialogCloseTimer();
+    dialogCloseTimer = setTimeout(() => addGameDialog.close(), 1200);
   } catch (err) {
     setFormStatus(`同步失败：${err.message}`, 'error');
     console.error(err);

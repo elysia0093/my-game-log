@@ -14,7 +14,7 @@
         <p id="statsBar" class="stats">加载中...</p>
       </div>
       <div class="header-actions">
-        <button type="button" id="openSettingsBtn" class="btn btn-secondary">GitHub 设置</button>
+        <button type="button" id="openSettingsBtn" class="btn btn-secondary hidden">GitHub 设置</button>
         <button type="button" id="openAddBtn" class="btn btn-primary">+ 新增游戏</button>
       </div>
     </div>
@@ -82,10 +82,10 @@
     </form>
   </dialog>
 
-  <!-- 新增游戏弹窗 -->
+  <!-- 新增 / 修改游戏弹窗 -->
   <dialog id="addGameDialog" class="modal">
     <form id="addGameForm" class="modal-form">
-      <h2>新增游戏记录</h2>
+      <h2 id="gameDialogTitle">新增游戏记录</h2>
 
       <label>
         游戏名称 *
@@ -118,8 +118,12 @@
       </div>
 
       <fieldset class="cover-fieldset">
-        <legend>封面图方式</legend>
+        <legend>封面图方式（可选）</legend>
         <div class="radio-group">
+          <label id="coverKeepLabel" class="radio-label hidden">
+            <input type="radio" name="coverMode" value="keep" />
+            保持原封面
+          </label>
           <label class="radio-label">
             <input type="radio" name="coverMode" value="upload" checked />
             上传本地图片（存入 covers/）
@@ -133,12 +137,13 @@
         <div id="coverUploadBox">
           <input type="file" id="gameCoverFile" accept="image/*" />
           <small class="field-hint">
-            会自动压缩为轻量格式，并按「游戏名_随机数」保存到仓库的 covers/ 目录。
+            会自动压缩为轻量格式，并按「游戏名_随机数」保存到仓库的 covers/ 目录；不选图将默认使用 covers/titles.png。
           </small>
         </div>
 
         <div id="coverUrlBox" class="hidden">
           <input type="url" id="gameCoverUrl" placeholder="https://example.com/cover.jpg" />
+          <small class="field-hint">留空将默认使用 covers/titles.png。</small>
         </div>
 
         <img id="coverPreview" class="cover-preview hidden" alt="封面预览" />
