@@ -9,6 +9,21 @@
   "artists": [],
   "songs": [
     {
+      "id": "track-1796304718986",
+      "neteaseId": "",
+      "title": "遠い空へ",
+      "artist": "市川淳",
+      "artists": [
+        "市川淳"
+      ],
+      "album": "",
+      "genre": "ACG音乐",
+      "cover": "./covers/titles.png",
+      "liked": true,
+      "audioUrl": "https://raw.githubusercontent.com/elysia0093/music-assets/main/audio/%E9%81%A0%E3%81%84%E7%A9%BA%E3%81%B8_809979.mp3",
+      "vip": false
+    },
+    {
       "id": "ncm-33861617",
       "neteaseId": "33861617",
       "title": "初恋",
