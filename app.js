@@ -8,7 +8,7 @@ const FIXED_GH_REPO = {
   branch: 'main',
 };
 // 部署好 worker/cloudflare-worker.js 后，把 Worker 网址填到这里（例如：'https://my-game-log-api.xxx.workers.dev'）
-const WORKER_URL = '';
+const WORKER_URL = 'https://my-game-log-api.elysia0093.workers.dev';
 
 const gridEl = document.getElementById('gameGrid');
 const statsEl = document.getElementById('statsBar');
