@@ -6,10 +6,32 @@ const GENRE_ICONS = {
   ACG音乐: '🎧',
 };
 
+function getParentSharedPlayer() {
+  try {
+    if (window.parent && window.parent !== window && window.parent.__GLOBAL_MUSIC__) {
+      return window.parent.__GLOBAL_MUSIC__;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function tryParentNavigate(route) {
+  try {
+    if (window.parent && window.parent !== window && typeof window.parent.__APP_NAVIGATE__ === 'function') {
+      window.parent.__APP_NAVIGATE__(route);
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+const engine = getParentSharedPlayer() || window.createGlobalMusicEngine();
+
 let musicData = { genres: [...DEFAULT_GENRES], artists: [], songs: [] };
-let activeQueue = [];
-let currentIndex = -1;
-let isPlaying = false;
 let isSeeking = false;
 let selectedArtist = '';
 let selectedGenre = '';
@@ -19,7 +41,6 @@ const statsBarEl = document.getElementById('musicStatsBar');
 const noticeEl = document.getElementById('musicNotice');
 
 // 播放器元素
-const audioEl = document.getElementById('audioPlayer');
 const vinylDiscEl = document.getElementById('vinylDisc');
 const playerCoverEl = document.getElementById('playerCover');
 const playerGenreBadgeEl = document.getElementById('playerGenreBadge');
@@ -72,121 +93,41 @@ function getLikedSongs() {
   return musicData.songs.filter((song) => song.liked !== false);
 }
 
-function getSongAudioUrl(song) {
-  if (song.audioUrl && song.audioUrl.trim()) {
-    return song.audioUrl.trim();
-  }
-  if (song.neteaseId) {
-    return `https://music.163.com/song/media/outer/url?id=${encodeURIComponent(song.neteaseId)}.mp3`;
-  }
-  return '';
-}
+function syncPlayerUI(state) {
+  const song = state.currentSong;
+  const playing = state.isPlaying;
 
-function getCurrentSong() {
-  if (currentIndex < 0 || currentIndex >= activeQueue.length) return null;
-  return activeQueue[currentIndex];
-}
-
-function setPlayingUI(playing) {
-  isPlaying = playing;
   vinylDiscEl.classList.toggle('spinning', playing);
   playPauseBtn.textContent = playing ? '⏸' : '▶';
   playPauseBtn.setAttribute('aria-label', playing ? '暂停' : '播放');
-  syncActiveSongHighlight();
-}
 
-function updatePlayerDisplay(song) {
   if (!song) {
     playerCoverEl.src = DEFAULT_MUSIC_COVER;
     playerGenreBadgeEl.textContent = '网易云音乐';
     playerQueueInfoEl.textContent = '0 / 0';
     playerTitleEl.textContent = '暂无可播放歌曲';
     playerSubtitleEl.textContent = '请在 data/music.json 中添加歌曲';
-    return;
-  }
-
-  playerCoverEl.src = song.cover || DEFAULT_MUSIC_COVER;
-  playerCoverEl.alt = `${song.title} 封面`;
-  playerGenreBadgeEl.textContent = song.genre || '网易云音乐';
-  playerQueueInfoEl.textContent = `${currentIndex + 1} / ${activeQueue.length}`;
-  playerTitleEl.textContent = song.title || '未命名歌曲';
-  playerSubtitleEl.textContent = [song.artist, song.album].filter(Boolean).join(' · ') || '未知歌手';
-}
-
-function loadSong(index, autoPlay = false) {
-  if (!activeQueue.length) {
-    currentIndex = -1;
-    updatePlayerDisplay(null);
-    setPlayingUI(false);
-    return;
-  }
-
-  currentIndex = (index + activeQueue.length) % activeQueue.length;
-  const song = activeQueue[currentIndex];
-  updatePlayerDisplay(song);
-  progressBarEl.value = 0;
-  currentTimeEl.textContent = '00:00';
-  totalTimeEl.textContent = '00:00';
-
-  const audioUrl = getSongAudioUrl(song);
-  if (!audioUrl) {
-    audioEl.removeAttribute('src');
-    setPlayingUI(false);
-    return;
-  }
-
-  audioEl.src = audioUrl;
-  audioEl.load();
-
-  if (autoPlay) {
-    audioEl
-      .play()
-      .then(() => {
-        setPlayingUI(true);
-      })
-      .catch(() => {
-        setPlayingUI(false);
-      });
   } else {
-    setPlayingUI(false);
-    syncActiveSongHighlight();
-  }
-}
-
-function togglePlayPause() {
-  const song = getCurrentSong();
-  if (!song) {
-    const liked = getLikedSongs();
-    if (liked.length) {
-      activeQueue = liked;
-      loadSong(0, true);
+    const nextCover = song.cover || DEFAULT_MUSIC_COVER;
+    if (playerCoverEl.getAttribute('src') !== nextCover) {
+      playerCoverEl.src = nextCover;
     }
-    return;
+    playerCoverEl.alt = `${song.title} 封面`;
+    playerGenreBadgeEl.textContent = song.genre || '网易云音乐';
+    playerQueueInfoEl.textContent = `${state.currentIndex + 1} / ${state.activeQueue.length}`;
+    playerTitleEl.textContent = song.title || '未命名歌曲';
+    playerSubtitleEl.textContent =
+      [song.artist, song.album].filter(Boolean).join(' · ') || '未知歌手';
   }
 
-  if (audioEl.paused) {
-    if (!audioEl.src) {
-      loadSong(currentIndex, true);
-      return;
-    }
-    audioEl
-      .play()
-      .then(() => {
-        setPlayingUI(true);
-      })
-      .catch(() => {
-        setPlayingUI(false);
-      });
-  } else {
-    audioEl.pause();
-    setPlayingUI(false);
+  totalTimeEl.textContent = formatTime(state.duration);
+  if (!isSeeking) {
+    currentTimeEl.textContent = formatTime(state.currentTime);
+    const percent = state.duration > 0 ? (state.currentTime / state.duration) * 100 : 0;
+    progressBarEl.value = percent;
   }
-}
 
-function playFromList(list, index = 0) {
-  if (!list.length) return;
-  activeQueue = [...list];
-  loadSong(index, true);
+  syncActiveSongHighlight(state);
 }
 
 // ===== 渲染歌曲列表 =====
@@ -197,7 +138,10 @@ function renderSongList(container, songs, listType) {
     return;
   }
 
-  const currentSong = getCurrentSong();
+  const state = engine.getState();
+  const currentSong = state.currentSong;
+  const playing = state.isPlaying;
+
   container.innerHTML = songs
     .map((song, idx) => {
       const isCurrent = currentSong && String(currentSong.id) === String(song.id);
@@ -217,33 +161,33 @@ function renderSongList(container, songs, listType) {
           role="button"
           tabindex="0"
         >
-          <span class="song-index">${isCurrent && isPlaying ? '♪' : idx + 1}</span>
+          <span class="song-index">${isCurrent && playing ? '♪' : idx + 1}</span>
           <img src="${cover}" alt="${title} 封面" class="song-thumb" loading="lazy" referrerpolicy="no-referrer" />
           <div class="song-main">
             <div class="song-title">${title}</div>
             <div class="song-sub">${artist}${album ? ` · ${album}` : ''}</div>
           </div>
           ${genre ? `<span class="badge">${genre}</span>` : ''}
-          <span class="song-play-tag">${isCurrent && isPlaying ? '播放中' : '播放'}</span>
+          <span class="song-play-tag">${isCurrent && playing ? '播放中' : '播放'}</span>
         </div>
       `;
     })
     .join('');
 }
 
-function syncActiveSongHighlight() {
-  const currentSong = getCurrentSong();
-  const currentId = currentSong ? String(currentSong.id) : '';
+function syncActiveSongHighlight(state = engine.getState()) {
+  const currentId = state.currentSong ? String(state.currentSong.id) : '';
+  const playing = state.isPlaying;
   document.querySelectorAll('.song-row').forEach((row) => {
     const isCurrent = currentId && row.dataset.songId === currentId;
     row.classList.toggle('active', Boolean(isCurrent));
     const indexEl = row.querySelector('.song-index');
     const tagEl = row.querySelector('.song-play-tag');
     if (indexEl) {
-      indexEl.textContent = isCurrent && isPlaying ? '♪' : String(Number(row.dataset.index) + 1);
+      indexEl.textContent = isCurrent && playing ? '♪' : String(Number(row.dataset.index) + 1);
     }
     if (tagEl) {
-      tagEl.textContent = isCurrent && isPlaying ? '播放中' : '播放';
+      tagEl.textContent = isCurrent && playing ? '播放中' : '播放';
     }
   });
 }
@@ -348,9 +292,8 @@ function renderArtists() {
 
 function buildGenreList() {
   const liked = getLikedSongs();
-  const baseGenres = Array.isArray(musicData.genres) && musicData.genres.length
-    ? musicData.genres
-    : DEFAULT_GENRES;
+  const baseGenres =
+    Array.isArray(musicData.genres) && musicData.genres.length ? musicData.genres : DEFAULT_GENRES;
 
   const genreMap = new Map();
   baseGenres.forEach((g) => genreMap.set(g, []));
@@ -413,6 +356,17 @@ function updateStats() {
 
 // ===== 事件绑定 =====
 
+// 在全局壳容器内点击「返回主页」时无刷新切回主页，保证音乐不中断
+const backLinkEl = document.querySelector('.back-link');
+if (backLinkEl) {
+  backLinkEl.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (tryParentNavigate('home')) {
+      e.preventDefault();
+    }
+  });
+}
+
 function getListByType(type) {
   if (type === 'artist') {
     const artist = buildArtistList().find((a) => a.name === selectedArtist);
@@ -430,7 +384,7 @@ function handleSongRowTrigger(e) {
   if (!row) return;
   const list = getListByType(row.dataset.listType);
   const idx = Number(row.dataset.index);
-  playFromList(list, idx);
+  engine.playFromList(list, idx);
 }
 
 [favoritesListEl, artistSongListEl, genreSongListEl].forEach((listEl) => {
@@ -458,7 +412,6 @@ document.querySelectorAll('.music-tab').forEach((tabBtn) => {
   });
 });
 
-// 点击歌手卡片
 artistGridEl.addEventListener('click', (e) => {
   const card = e.target.closest('.artist-card[data-artist]');
   if (!card) return;
@@ -466,7 +419,6 @@ artistGridEl.addEventListener('click', (e) => {
   renderArtists();
 });
 
-// 点击音乐类型卡片
 genreGridEl.addEventListener('click', (e) => {
   const card = e.target.closest('.genre-card[data-genre]');
   if (!card) return;
@@ -475,117 +427,70 @@ genreGridEl.addEventListener('click', (e) => {
 });
 
 playAllFavoritesBtn.addEventListener('click', () => {
-  playFromList(getLikedSongs(), 0);
+  engine.playFromList(getLikedSongs(), 0);
 });
 
 playArtistSongsBtn.addEventListener('click', () => {
-  playFromList(getListByType('artist'), 0);
+  engine.playFromList(getListByType('artist'), 0);
 });
 
 playGenreSongsBtn.addEventListener('click', () => {
-  playFromList(getListByType('genre'), 0);
+  engine.playFromList(getListByType('genre'), 0);
 });
 
 // 播放器控制
-playPauseBtn.addEventListener('click', togglePlayPause);
-
-prevBtn.addEventListener('click', () => {
-  if (!activeQueue.length) return;
-  loadSong(currentIndex - 1, true);
-});
-
-nextBtn.addEventListener('click', () => {
-  if (!activeQueue.length) return;
-  loadSong(currentIndex + 1, true);
-});
-
-// 音频事件
-audioEl.addEventListener('loadedmetadata', () => {
-  totalTimeEl.textContent = formatTime(audioEl.duration);
-});
-
-audioEl.addEventListener('timeupdate', () => {
-  if (isSeeking || !Number.isFinite(audioEl.duration) || audioEl.duration <= 0) return;
-  const percent = (audioEl.currentTime / audioEl.duration) * 100;
-  progressBarEl.value = percent;
-  currentTimeEl.textContent = formatTime(audioEl.currentTime);
-});
-
-audioEl.addEventListener('ended', () => {
-  if (activeQueue.length > 1) {
-    loadSong(currentIndex + 1, true);
-  } else {
-    setPlayingUI(false);
-  }
-});
-
-audioEl.addEventListener('error', () => {
-  if (audioEl.src) {
-    setPlayingUI(false);
-  }
-});
+playPauseBtn.addEventListener('click', () => engine.togglePlayPause());
+prevBtn.addEventListener('click', () => engine.prev());
+nextBtn.addEventListener('click', () => engine.next());
 
 progressBarEl.addEventListener('input', () => {
   isSeeking = true;
-  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-    const previewTime = (Number(progressBarEl.value) / 100) * audioEl.duration;
-    currentTimeEl.textContent = formatTime(previewTime);
+  const duration = engine.getState().duration;
+  if (duration > 0) {
+    currentTimeEl.textContent = formatTime((Number(progressBarEl.value) / 100) * duration);
   }
 });
 
 progressBarEl.addEventListener('change', () => {
-  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-    audioEl.currentTime = (Number(progressBarEl.value) / 100) * audioEl.duration;
-  }
+  engine.seekPercent(progressBarEl.value);
   isSeeking = false;
 });
 
-// 播放器封面加载失败时回退默认图
 playerCoverEl.addEventListener('error', () => {
   if (!playerCoverEl.src.endsWith('/covers/titles.png')) {
     playerCoverEl.src = DEFAULT_MUSIC_COVER;
   }
 });
 
+// 订阅全局播放器状态并在页面离开时自动取消订阅
+const unsubscribe = engine.subscribe((state) => {
+  syncPlayerUI(state);
+});
+window.addEventListener('pagehide', unsubscribe);
+
 // 初始化
 async function initMusic() {
-  try {
-    const res = await fetch('./data/music.json', { cache: 'no-cache' });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const raw = await res.json();
-    musicData = {
-      genres: Array.isArray(raw.genres) && raw.genres.length ? raw.genres : [...DEFAULT_GENRES],
-      artists: Array.isArray(raw.artists) ? raw.artists : [],
-      songs: Array.isArray(raw.songs) ? raw.songs : [],
-    };
-
-    const liked = getLikedSongs();
-    const artists = buildArtistList();
-    const genres = buildGenreList();
-
-    selectedArtist = artists[0]?.name || '';
-    selectedGenre = genres[0]?.name || '';
-
-    updateStats();
-    renderFavorites();
-    renderArtists();
-    renderGenres();
-
-    if (liked.length) {
-      activeQueue = liked;
-      loadSong(0, false);
-    } else {
-      updatePlayerDisplay(null);
-    }
-  } catch (err) {
+  const state = await engine.ready();
+  if (state.loadError) {
     statsBarEl.textContent = '数据加载失败';
     noticeEl.classList.remove('hidden');
     noticeEl.innerHTML =
       '<strong>无法读取 data/music.json：</strong>如果直接双击打开本地 HTML，浏览器会拦截本地 fetch 请求，请通过本地服务器或 GitHub Pages 预览。';
-    console.error(err);
+    syncPlayerUI(state);
+    return;
   }
+
+  musicData = state.musicData;
+  const artists = buildArtistList();
+  const genres = buildGenreList();
+  selectedArtist = artists[0]?.name || '';
+  selectedGenre = genres[0]?.name || '';
+
+  updateStats();
+  renderFavorites();
+  renderArtists();
+  renderGenres();
+  syncPlayerUI(state);
 }
 
 initMusic();

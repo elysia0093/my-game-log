@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body class="home-page">
-  <main class="home-main">
+  <main id="homeView" class="home-main">
     <!-- 第一块：个人信息 -->
     <section class="profile-card" aria-label="个人信息">
       <!-- 可将 src 替换为你的专属头像，例如 ./covers/avatar.jpg -->
@@ -74,7 +74,7 @@
       <h2 class="section-heading">我的模块</h2>
       <div class="module-grid">
         <!-- 游戏记录模块 -->
-        <a href="./games.html" class="module-card">
+        <a href="./games.html" class="module-card" data-route="games">
           <div class="module-card-head">
             <span class="module-icon" aria-hidden="true">🎮</span>
             <span class="module-arrow" aria-hidden="true">→</span>
@@ -85,7 +85,7 @@
         </a>
 
         <!-- 音乐模块 -->
-        <a href="./music.html" class="module-card">
+        <a href="./music.html" class="module-card" data-route="music">
           <div class="module-card-head">
             <span class="module-icon" aria-hidden="true">🎵</span>
             <span class="module-arrow" aria-hidden="true">→</span>
@@ -100,8 +100,250 @@
     </section>
   </main>
 
+  <!-- 无刷新子页面容器：切换游戏/音乐页面时保持顶部音乐引擎持续播放不中断 -->
+  <iframe id="appFrame" class="app-frame hidden" title="功能模块页面"></iframe>
+
+  <!-- 小型悬浮音乐播放器窗口（与「我的音乐」实时同步） -->
+  <aside id="miniPlayer" class="mini-player" aria-label="小型音乐播放器">
+    <div id="miniPlayerCard" class="mini-player-card">
+      <button
+        type="button"
+        id="miniOpenMusicBtn"
+        class="mini-disc-btn"
+        title="进入我的音乐"
+        aria-label="进入我的音乐"
+      >
+        <span id="miniVinyl" class="mini-vinyl">
+          <img
+            id="miniCover"
+            src="./covers/titles.png"
+            alt="专辑封面"
+            class="mini-cover"
+            referrerpolicy="no-referrer"
+          />
+          <span class="mini-vinyl-hole"></span>
+        </span>
+      </button>
+
+      <div class="mini-info">
+        <div class="mini-title-row">
+          <span id="miniTitle" class="mini-title">加载歌单中...</span>
+          <span id="miniTime" class="mini-time">00:00 / 00:00</span>
+        </div>
+        <div id="miniArtist" class="mini-artist">我的音乐</div>
+        <input
+          type="range"
+          id="miniProgress"
+          class="mini-progress"
+          min="0"
+          max="100"
+          value="0"
+          step="0.1"
+          aria-label="播放进度"
+        />
+      </div>
+
+      <div class="mini-controls">
+        <button type="button" id="miniPrevBtn" class="mini-btn" title="上一首" aria-label="上一首">⏮</button>
+        <button type="button" id="miniPlayBtn" class="mini-btn mini-play-btn" title="播放 / 暂停" aria-label="播放">▶</button>
+        <button type="button" id="miniNextBtn" class="mini-btn" title="下一首" aria-label="下一首">⏭</button>
+        <button type="button" id="miniCollapseBtn" class="mini-btn mini-toggle-btn" title="收起为迷你唱片" aria-label="收起播放器">−</button>
+      </div>
+    </div>
+
+    <!-- 收起状态下的悬浮小唱片 -->
+    <button
+      type="button"
+      id="miniExpandBtn"
+      class="mini-dock-btn hidden"
+      title="展开小型播放器"
+      aria-label="展开小型播放器"
+    >
+      <span id="miniDockVinyl" class="mini-vinyl mini-dock-vinyl">
+        <img
+          id="miniDockCover"
+          src="./covers/titles.png"
+          alt="专辑封面"
+          class="mini-cover"
+          referrerpolicy="no-referrer"
+        />
+        <span class="mini-vinyl-hole"></span>
+      </span>
+    </button>
+  </aside>
+
+  <script src="./music-player-core.js"></script>
   <script>
-    // 1. 轮播图逻辑
+    // 1. 初始化全局持久化音乐引擎（跨页面切换持续播放不中断）
+    const globalMusic = window.createGlobalMusicEngine();
+    window.__GLOBAL_MUSIC__ = globalMusic;
+
+    // 2. 无刷新页面切换路由（支持浏览器前进/后退与直达 #games / #music）
+    const ROUTES = {
+      home: { title: 'Elysia 的个人主页', src: '' },
+      games: { title: 'ゲーム機歴', src: './games.html' },
+      music: { title: '我的音乐', src: './music.html' },
+    };
+
+    const homeView = document.getElementById('homeView');
+    const appFrame = document.getElementById('appFrame');
+    const miniPlayerEl = document.getElementById('miniPlayer');
+    let activeRoute = 'home';
+
+    function parseHashRoute() {
+      const h = location.hash.replace(/^#\/?/, '').trim();
+      return ROUTES[h] ? h : 'home';
+    }
+
+    function applyRoute(route, syncHash = true) {
+      const target = ROUTES[route] ? route : 'home';
+      activeRoute = target;
+
+      if (syncHash) {
+        const expectedHash = target === 'home' ? '' : `#${target}`;
+        if (location.hash !== expectedHash) {
+          if (expectedHash) {
+            location.hash = expectedHash;
+          } else {
+            history.pushState(null, '', location.pathname + location.search);
+          }
+        }
+      }
+
+      document.title = ROUTES[target].title;
+
+      if (target === 'home') {
+        appFrame.classList.add('hidden');
+        homeView.classList.remove('hidden');
+        document.body.classList.remove('shell-frame-active');
+        miniPlayerEl.classList.remove('hidden');
+      } else {
+        const nextSrc = ROUTES[target].src;
+        if (appFrame.dataset.route !== target) {
+          appFrame.dataset.route = target;
+          appFrame.src = nextSrc;
+        }
+        homeView.classList.add('hidden');
+        appFrame.classList.remove('hidden');
+        document.body.classList.add('shell-frame-active');
+        // 进入「我的音乐」时已有大播放器，自动隐藏悬浮小播放器；在主页与游戏页显示小播放器
+        miniPlayerEl.classList.toggle('hidden', target === 'music');
+      }
+    }
+
+    window.__APP_NAVIGATE__ = (route) => applyRoute(route, true);
+
+    window.addEventListener('hashchange', () => {
+      applyRoute(parseHashRoute(), false);
+    });
+
+    window.addEventListener('popstate', () => {
+      applyRoute(parseHashRoute(), false);
+    });
+
+    document.querySelectorAll('a.module-card[data-route]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        applyRoute(link.dataset.route, true);
+      });
+    });
+
+    // 3. 小型播放器窗口交互与同步
+    const miniPlayerCard = document.getElementById('miniPlayerCard');
+    const miniExpandBtn = document.getElementById('miniExpandBtn');
+    const miniCollapseBtn = document.getElementById('miniCollapseBtn');
+    const miniOpenMusicBtn = document.getElementById('miniOpenMusicBtn');
+    const miniVinyl = document.getElementById('miniVinyl');
+    const miniDockVinyl = document.getElementById('miniDockVinyl');
+    const miniCover = document.getElementById('miniCover');
+    const miniDockCover = document.getElementById('miniDockCover');
+    const miniTitle = document.getElementById('miniTitle');
+    const miniArtist = document.getElementById('miniArtist');
+    const miniTime = document.getElementById('miniTime');
+    const miniProgress = document.getElementById('miniProgress');
+    const miniPrevBtn = document.getElementById('miniPrevBtn');
+    const miniPlayBtn = document.getElementById('miniPlayBtn');
+    const miniNextBtn = document.getElementById('miniNextBtn');
+
+    let isMiniSeeking = false;
+
+    function formatMiniTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function syncMiniPlayer(state) {
+      const song = state.currentSong;
+      const playing = state.isPlaying;
+
+      miniVinyl.classList.toggle('spinning', playing);
+      miniDockVinyl.classList.toggle('spinning', playing);
+      miniPlayBtn.textContent = playing ? '⏸' : '▶';
+      miniPlayBtn.setAttribute('aria-label', playing ? '暂停' : '播放');
+
+      if (!song) {
+        miniTitle.textContent = state.loaded ? '暂无歌曲' : '加载歌单中...';
+        miniArtist.textContent = '我的音乐';
+      } else {
+        const nextCover = song.cover || './covers/titles.png';
+        if (miniCover.getAttribute('src') !== nextCover) {
+          miniCover.src = nextCover;
+          miniDockCover.src = nextCover;
+        }
+        miniTitle.textContent = song.title || '未命名歌曲';
+        miniArtist.textContent = song.artist || '未知歌手';
+      }
+
+      if (!isMiniSeeking) {
+        const percent = state.duration > 0 ? (state.currentTime / state.duration) * 100 : 0;
+        miniProgress.value = percent;
+        miniTime.textContent = `${formatMiniTime(state.currentTime)} / ${formatMiniTime(state.duration)}`;
+      }
+    }
+
+    miniCover.addEventListener('error', () => {
+      if (!miniCover.src.endsWith('/covers/titles.png')) {
+        miniCover.src = './covers/titles.png';
+        miniDockCover.src = './covers/titles.png';
+      }
+    });
+
+    miniPlayBtn.addEventListener('click', () => globalMusic.togglePlayPause());
+    miniPrevBtn.addEventListener('click', () => globalMusic.prev());
+    miniNextBtn.addEventListener('click', () => globalMusic.next());
+    miniOpenMusicBtn.addEventListener('click', () => applyRoute('music', true));
+
+    miniCollapseBtn.addEventListener('click', () => {
+      miniPlayerCard.classList.add('hidden');
+      miniExpandBtn.classList.remove('hidden');
+    });
+
+    miniExpandBtn.addEventListener('click', () => {
+      miniExpandBtn.classList.add('hidden');
+      miniPlayerCard.classList.remove('hidden');
+    });
+
+    miniProgress.addEventListener('input', () => {
+      isMiniSeeking = true;
+      const dur = globalMusic.getState().duration;
+      if (dur > 0) {
+        const cur = (Number(miniProgress.value) / 100) * dur;
+        miniTime.textContent = `${formatMiniTime(cur)} / ${formatMiniTime(dur)}`;
+      }
+    });
+
+    miniProgress.addEventListener('change', () => {
+      globalMusic.seekPercent(miniProgress.value);
+      isMiniSeeking = false;
+    });
+
+    globalMusic.subscribe(syncMiniPlayer);
+    syncMiniPlayer(globalMusic.getState());
+
+    // 4. 轮播图逻辑
     (() => {
       const carousel = document.getElementById('homeCarousel');
       const track = document.getElementById('carouselTrack');
@@ -187,7 +429,7 @@
       startAutoPlay();
     })();
 
-    // 2. 加载游戏与音乐模块统计
+    // 5. 加载游戏与音乐模块统计
     fetch('./data/games.json', { cache: 'no-cache' })
       .then((res) => (res.ok ? res.json() : null))
       .then((games) => {
@@ -201,24 +443,30 @@
       })
       .catch(() => {});
 
-    fetch('./data/music.json', { cache: 'no-cache' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data || !Array.isArray(data.songs)) return;
-        const liked = data.songs.filter((s) => s.liked !== false);
-        const artistSet = new Set();
-        liked.forEach((s) => {
-          const list = Array.isArray(s.artists) && s.artists.length
+    globalMusic.ready().then((state) => {
+      const data = state.musicData;
+      if (!data || !Array.isArray(data.songs)) return;
+      const liked = data.songs.filter((s) => s.liked !== false);
+      const artistSet = new Set();
+      liked.forEach((s) => {
+        const list =
+          Array.isArray(s.artists) && s.artists.length
             ? s.artists
             : String(s.artist || '').split(/\s*\/\s*/);
-          list.map((a) => a.trim()).filter(Boolean).forEach((a) => artistSet.add(a));
-        });
-        const el = document.getElementById('musicModuleStats');
-        if (el) {
-          el.textContent = `共 ${liked.length} 首喜欢 · ${artistSet.size} 位歌手`;
-        }
-      })
-      .catch(() => {});
+        list
+          .map((a) => a.trim())
+          .filter(Boolean)
+          .forEach((a) => artistSet.add(a));
+      });
+      const el = document.getElementById('musicModuleStats');
+      if (el) {
+        el.textContent = `共 ${liked.length} 首喜欢 · ${artistSet.size} 位歌手`;
+      }
+      syncMiniPlayer(state);
+    });
+
+    // 初始化当前路由
+    applyRoute(parseHashRoute(), false);
   </script>
 </body>
 </html>

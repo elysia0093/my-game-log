@@ -776,4 +776,20 @@ genreEl.addEventListener('change', applyFilters);
 statusEl.addEventListener('change', applyFilters);
 sortEl.addEventListener('change', applyFilters);
 
+// 在全局壳容器内点击「返回主页」时无刷新切回主页，避免打断背景音乐
+const backLinkEl = document.querySelector('.back-link');
+if (backLinkEl) {
+  backLinkEl.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.__APP_NAVIGATE__ === 'function') {
+        e.preventDefault();
+        window.parent.__APP_NAVIGATE__('home');
+      }
+    } catch {
+      // 独立打开时走默认链接跳转
+    }
+  });
+}
+
 init();
