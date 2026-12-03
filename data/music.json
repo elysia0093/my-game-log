@@ -9,6 +9,20 @@
   "artists": [],
   "songs": [
     {
+      "id": "track-1796307037443",
+      "neteaseId": "",
+      "title": "雪は何色",
+      "artist": "Kotoha",
+      "artists": [
+        "Kotoha"
+      ],
+      "album": "ましろ色シンフォニー SANA EDITION Maxi Single",
+      "genre": "ACG音乐",
+      "cover": "./covers/titles.png",
+      "liked": true,
+      "audioUrl": "https://raw.githubusercontent.com/elysia0093/music-assets/main/audio/%E9%9B%AA%E3%81%AF%E4%BD%95%E8%89%B2_707494.mp3"
+    },
+    {
       "id": "track-1796306572462",
       "neteaseId": "",
       "title": "カタシロと願い",
