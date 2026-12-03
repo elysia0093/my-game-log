@@ -1,22 +1,30 @@
 /**
  * Cloudflare Worker 代理：为 GitHub Pages 纯前端提供安全的提交接口
+ * 支持游戏 / 动漫 / 小说 / 漫画四个模块的 JSON 与分目录封面上传
  *
- * 部署步骤（免费）：
- * 1. 登录 https://dash.cloudflare.com -> Workers & Pages -> Create Worker
- * 2. 将本文件全部代码粘贴进去并点击 Deploy
- * 3. 在 Worker 的 Settings -> Variables and Secrets 中添加以下环境变量（推荐全部选 Secret 加密）：
- *    - GITHUB_TOKEN : 你的 GitHub Fine-grained Token（仅需 my-game-log 仓库 Contents 读写权限）
- *    - ACCESS_CODE  : 你的 4 位访问密码（例如 8421）
- *    - GH_OWNER     : elysia0093（可选，默认即 elysia0093）
- *    - GH_REPO      : my-game-log（可选，默认即 my-game-log）
- *    - GH_BRANCH    : main（可选，默认即 main）
- * 4. 复制部署后的 Worker 网址（如 https://my-game-log-api.xxx.workers.dev），
- *    填入仓库根目录 app.js 顶部的 WORKER_URL 常量中即可。
+ * 部署 / 更新步骤：
+ * 1. 打开 https://dash.cloudflare.com -> Compute -> Workers & Pages -> my-game-log-api
+ * 2. 点右上角「Edit code」，全选替换为本文件全部代码，点「Deploy」即可。
+ * 3. 已配置好的 Secrets（GITHUB_TOKEN、ACCESS_CODE）无需重新填写。
  */
 
 const DEFAULT_OWNER = 'elysia0093';
 const DEFAULT_REPO = 'my-game-log';
 const DEFAULT_BRANCH = 'main';
+
+const ALLOWED_DATA_PATHS = new Set([
+  'data/games.json',
+  'data/anime.json',
+  'data/novels.json',
+  'data/manga.json',
+]);
+
+const ALLOWED_COVER_DIRS = new Set([
+  'covers',
+  'covers/anime',
+  'covers/novels',
+  'covers/manga',
+]);
 
 const ALLOWED_ORIGINS = new Set([
   'https://elysia0093.github.io',
@@ -67,7 +75,9 @@ function constantTimeEqual(a, b) {
 async function callGitHub(env, apiPath, options = {}) {
   const owner = env.GH_OWNER || DEFAULT_OWNER;
   const repo = env.GH_REPO || DEFAULT_REPO;
-  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${apiPath}`;
+  const method = (options.method || 'GET').toUpperCase();
+  const bust = method === 'GET' ? `${apiPath.includes('?') ? '&' : '?'}_t=${Date.now()}` : '';
+  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${apiPath}${bust}`;
 
   const res = await fetch(url, {
     ...options,
@@ -76,7 +86,7 @@ async function callGitHub(env, apiPath, options = {}) {
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'my-game-log-worker',
-      'Content-Type': 'application/json',
+      ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers || {}),
     },
   });
@@ -120,12 +130,20 @@ export default {
     const branch = env.GH_BRANCH || DEFAULT_BRANCH;
     const action = payload?.action;
 
-    if (action === 'get_games') {
-      const gh = await callGitHub(env, `data/games.json?ref=${encodeURIComponent(branch)}`);
+    if (action === 'get_games' || action === 'get_data') {
+      const dataPath = String(payload?.dataPath || 'data/games.json').trim();
+      if (!ALLOWED_DATA_PATHS.has(dataPath)) {
+        return jsonResponse({ message: '非法数据文件路径' }, 400, corsHeaders);
+      }
+      const gh = await callGitHub(env, `${dataPath}?ref=${encodeURIComponent(branch)}`);
       return jsonResponse(gh.body, gh.status, corsHeaders);
     }
 
     if (action === 'put_cover') {
+      const coverDir = String(payload?.coverDir || 'covers').trim();
+      if (!ALLOWED_COVER_DIRS.has(coverDir)) {
+        return jsonResponse({ message: '非法封面目录' }, 400, corsHeaders);
+      }
       const filename = String(payload?.filename || '').trim();
       if (
         !filename ||
@@ -136,10 +154,10 @@ export default {
       ) {
         return jsonResponse({ message: '非法封面文件名' }, 400, corsHeaders);
       }
-      const gh = await callGitHub(env, `covers/${encodeURIComponent(filename)}`, {
+      const gh = await callGitHub(env, `${coverDir}/${encodeURIComponent(filename)}`, {
         method: 'PUT',
         body: JSON.stringify({
-          message: String(payload?.message || `Add cover: ${filename}`),
+          message: String(payload?.message || `Add cover: ${coverDir}/${filename}`),
           content: payload?.content,
           branch,
         }),
@@ -147,11 +165,15 @@ export default {
       return jsonResponse(gh.body, gh.status, corsHeaders);
     }
 
-    if (action === 'put_games') {
-      const gh = await callGitHub(env, 'data/games.json', {
+    if (action === 'put_games' || action === 'put_data') {
+      const dataPath = String(payload?.dataPath || 'data/games.json').trim();
+      if (!ALLOWED_DATA_PATHS.has(dataPath)) {
+        return jsonResponse({ message: '非法数据文件路径' }, 400, corsHeaders);
+      }
+      const gh = await callGitHub(env, dataPath, {
         method: 'PUT',
         body: JSON.stringify({
-          message: String(payload?.message || 'Update data/games.json'),
+          message: String(payload?.message || `Update ${dataPath}`),
           content: payload?.content,
           sha: payload?.sha,
           branch,

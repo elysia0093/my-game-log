@@ -204,12 +204,16 @@ main {
   font-weight: 500;
 }
 
-.badge.status-已通关 {
+.badge.status-已通关,
+.badge.status-已看完,
+.badge.status-已读完 {
   background: #dcfce7;
   color: #166534;
 }
 
-.badge.status-在玩 {
+.badge.status-在玩,
+.badge.status-在看,
+.badge.status-在读 {
   background: #dbeafe;
   color: #1e40af;
 }
@@ -219,7 +223,9 @@ main {
   color: #4b5563;
 }
 
-.badge.status-想玩 {
+.badge.status-想玩,
+.badge.status-想看,
+.badge.status-想读 {
   background: #fef3c7;
   color: #92400e;
 }
@@ -537,6 +543,50 @@ body.home-page .module-card {
 
 .profile-link:hover {
   background: #e0e7ff;
+}
+
+.profile-link-btn {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.qq-modal {
+  width: min(340px, calc(100vw - 32px));
+}
+
+.qq-modal-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.qq-modal-body h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.qq-modal-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.qq-qr-img {
+  width: 100%;
+  max-width: 240px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  display: block;
+}
+
+.qq-modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
 }
 
 .profile-bio {

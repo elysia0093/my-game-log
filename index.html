@@ -10,9 +10,8 @@
   <main id="homeView" class="home-main">
     <!-- 第一块：个人信息 -->
     <section class="profile-card" aria-label="个人信息">
-      <!-- 可将 src 替换为你的专属头像，例如 ./covers/avatar.jpg -->
       <img
-        src="./covers/titles.png"
+        src="./covers/title/avatar.jpg"
         alt="个人头像"
         class="profile-avatar"
       />
@@ -27,11 +26,14 @@
           >
             GitHub ↗
           </a>
+          <button type="button" id="openQqBtn" class="profile-link profile-link-btn">
+            QQ
+          </button>
         </div>
-        <p class="profile-bio">欢迎来到我的个人空间，在这里记录玩过的游戏、生活碎片与喜欢的作品。</p>
+        <p class="profile-bio">この手を離さない</p>
         <div class="profile-tags">
-          <span class="badge">游戏记录</span>
-          <span class="badge">JRPG</span>
+          <span class="badge">Bangdream</span>
+          <span class="badge">爱丽丝</span>
           <span class="badge">Galgame</span>
         </div>
       </div>
@@ -93,6 +95,39 @@
           <h3 class="module-title">我的音乐</h3>
           <p class="module-desc">收藏喜欢的网易云音乐、歌手与风格分类（纯音乐 / 古典音乐 / ACG音乐），内置旋转专辑播放器。</p>
           <div id="musicModuleStats" class="module-meta">进入音乐空间</div>
+        </a>
+
+        <!-- 动漫模块 -->
+        <a href="./anime.html" class="module-card" data-route="anime">
+          <div class="module-card-head">
+            <span class="module-icon" aria-hidden="true">🎬</span>
+            <span class="module-arrow" aria-hidden="true">→</span>
+          </div>
+          <h3 class="module-title">动漫记录</h3>
+          <p class="module-desc">记录追过的番剧、类型标签、评分、追番状态与短评，封面独立存放在 covers/anime/。</p>
+          <div id="animeModuleStats" class="module-meta">进入动漫记录</div>
+        </a>
+
+        <!-- 小说模块 -->
+        <a href="./novels.html" class="module-card" data-route="novels">
+          <div class="module-card-head">
+            <span class="module-icon" aria-hidden="true">📖</span>
+            <span class="module-arrow" aria-hidden="true">→</span>
+          </div>
+          <h3 class="module-title">小说记录</h3>
+          <p class="module-desc">记录读过的轻小说与文学作品、类型标签、评分与书评，封面独立存放在 covers/novels/。</p>
+          <div id="novelsModuleStats" class="module-meta">进入小说记录</div>
+        </a>
+
+        <!-- 漫画模块 -->
+        <a href="./manga.html" class="module-card" data-route="manga">
+          <div class="module-card-head">
+            <span class="module-icon" aria-hidden="true">📚</span>
+            <span class="module-arrow" aria-hidden="true">→</span>
+          </div>
+          <h3 class="module-title">漫画记录</h3>
+          <p class="module-desc">记录看过的漫画作品、类型标签、评分、阅读状态与短评，封面独立存放在 covers/manga/。</p>
+          <div id="mangaModuleStats" class="module-meta">进入漫画记录</div>
         </a>
 
         <!-- 后续新增模块时，复制上方 <a class="module-card"> 块并替换 href 与文案即可 -->
@@ -172,17 +207,33 @@
     </button>
   </aside>
 
+  <!-- QQ 二维码弹窗 -->
+  <dialog id="qqDialog" class="modal qq-modal">
+    <div class="qq-modal-body">
+      <h2>添加 QQ 好友</h2>
+      <p class="qq-modal-sub">QQ 号：<strong id="qqNumberText">2540273094</strong></p>
+      <img src="./covers/title/qq-qr.jpg" alt="QQ 二维码" class="qq-qr-img" loading="lazy" />
+      <div class="qq-modal-actions">
+        <button type="button" id="copyQqBtn" class="btn btn-primary btn-sm">复制 QQ 号</button>
+        <button type="button" id="closeQqBtn" class="btn btn-secondary btn-sm">关闭</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="./music-player-core.js"></script>
   <script>
     // 1. 初始化全局持久化音乐引擎（跨页面切换持续播放不中断）
     const globalMusic = window.createGlobalMusicEngine();
     window.__GLOBAL_MUSIC__ = globalMusic;
 
-    // 2. 无刷新页面切换路由（支持浏览器前进/后退与直达 #games / #music）
+    // 2. 无刷新页面切换路由（支持浏览器前进/后退与直达 #games / #music / #anime / #novels / #manga）
     const ROUTES = {
       home: { title: 'Elysia 的个人主页', src: '' },
       games: { title: 'ゲーム機歴', src: './games.html' },
       music: { title: '我的音乐', src: './music.html' },
+      anime: { title: '动漫记录', src: './anime.html' },
+      novels: { title: '小说记录', src: './novels.html' },
+      manga: { title: '漫画记录', src: './manga.html' },
     };
 
     const homeView = document.getElementById('homeView');
@@ -429,19 +480,26 @@
       startAutoPlay();
     })();
 
-    // 5. 加载游戏与音乐模块统计
-    fetch('./data/games.json', { cache: 'no-cache' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((games) => {
-        if (!Array.isArray(games)) return;
-        const finished = games.filter((g) => g.status === '已通关').length;
-        const playing = games.filter((g) => g.status === '在玩').length;
-        const el = document.getElementById('gameModuleStats');
-        if (el) {
-          el.textContent = `共 ${games.length} 款 · 已通关 ${finished} · 在玩 ${playing}`;
-        }
-      })
-      .catch(() => {});
+    // 5. 加载各模块统计
+    function loadMediaStats(url, elId, unit, doneStatus, activeStatus) {
+      fetch(url, { cache: 'no-cache' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((list) => {
+          if (!Array.isArray(list)) return;
+          const done = list.filter((item) => item.status === doneStatus).length;
+          const active = list.filter((item) => item.status === activeStatus).length;
+          const el = document.getElementById(elId);
+          if (el) {
+            el.textContent = `共 ${list.length} ${unit} · ${doneStatus} ${done} · ${activeStatus} ${active}`;
+          }
+        })
+        .catch(() => {});
+    }
+
+    loadMediaStats('./data/games.json', 'gameModuleStats', '款', '已通关', '在玩');
+    loadMediaStats('./data/anime.json', 'animeModuleStats', '部', '已看完', '在看');
+    loadMediaStats('./data/novels.json', 'novelsModuleStats', '本', '已读完', '在读');
+    loadMediaStats('./data/manga.json', 'mangaModuleStats', '部', '已看完', '在看');
 
     globalMusic.ready().then((state) => {
       const data = state.musicData;
@@ -467,6 +525,43 @@
 
     // 初始化当前路由
     applyRoute(parseHashRoute(), false);
+
+    // 6. QQ 二维码弹窗交互
+    const qqDialog = document.getElementById('qqDialog');
+    const openQqBtn = document.getElementById('openQqBtn');
+    const closeQqBtn = document.getElementById('closeQqBtn');
+    const copyQqBtn = document.getElementById('copyQqBtn');
+    const QQ_NUMBER = '2540273094';
+
+    openQqBtn.addEventListener('click', () => {
+      copyQqBtn.textContent = '复制 QQ 号';
+      qqDialog.showModal();
+    });
+
+    closeQqBtn.addEventListener('click', () => qqDialog.close());
+
+    qqDialog.addEventListener('click', (e) => {
+      if (e.target === qqDialog) qqDialog.close();
+    });
+
+    copyQqBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(QQ_NUMBER);
+        copyQqBtn.textContent = '已复制 ✓';
+      } catch {
+        const input = document.createElement('input');
+        input.value = QQ_NUMBER;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+        copyQqBtn.textContent = '已复制 ✓';
+      }
+      setTimeout(() => {
+        copyQqBtn.textContent = '复制 QQ 号';
+      }, 1500);
+    });
   </script>
+  <script src="./sakura.js"></script>
 </body>
 </html>

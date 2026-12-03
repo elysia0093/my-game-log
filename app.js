@@ -10,6 +10,18 @@ const FIXED_GH_REPO = {
 // 部署好 worker/cloudflare-worker.js 后，把 Worker 网址填到这里（例如：'https://my-game-log-api.xxx.workers.dev'）
 const WORKER_URL = 'https://my-game-log-api.elysia0093.workers.dev';
 
+// 多模块配置：游戏页默认无需额外配置；动漫 / 小说 / 漫画页通过 window.MEDIA_CONFIG 传入独立 JSON 与独立封面目录
+const MEDIA_CFG = {
+  idPrefix: 'game',
+  itemLabel: '游戏',
+  unit: '款',
+  dataPath: 'data/games.json',
+  coverDir: 'covers',
+  doneStatus: '已通关',
+  activeStatus: '在玩',
+  ...(window.MEDIA_CONFIG || {}),
+};
+
 const gridEl = document.getElementById('gameGrid');
 const statsEl = document.getElementById('statsBar');
 const noticeEl = document.getElementById('notice');
@@ -79,7 +91,7 @@ function populateGenreFilter(games) {
 
 async function init() {
   try {
-    const res = await fetch('./data/games.json', { cache: 'no-cache' });
+    const res = await fetch(`./${MEDIA_CFG.dataPath}`, { cache: 'no-cache' });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
@@ -91,20 +103,20 @@ async function init() {
     statsEl.textContent = '数据加载失败';
     noticeEl.classList.remove('hidden');
     noticeEl.innerHTML =
-      '<strong>无法读取 data/games.json：</strong>如果你是直接双击打开 index.html，浏览器会因安全策略拦截本地 fetch 请求。请在当前文件夹运行 <code>python3 -m http.server</code>，或使用 VS Code 的 Live Server 插件预览。';
+      `<strong>无法读取 ${escapeHtml(MEDIA_CFG.dataPath)}：</strong>如果你是直接双击打开本地 HTML 文件，浏览器会因安全策略拦截本地 fetch 请求。请在当前文件夹运行 <code>python3 -m http.server</code>，或使用 VS Code 的 Live Server 插件预览。`;
     console.error(err);
   }
 }
 
 function updateStats(games) {
-  const finished = games.filter((g) => g.status === '已通关').length;
-  const playing = games.filter((g) => g.status === '在玩').length;
-  statsEl.textContent = `共记录 ${games.length} 款游戏 · 已通关 ${finished} 款 · 在玩 ${playing} 款`;
+  const finished = games.filter((g) => g.status === MEDIA_CFG.doneStatus).length;
+  const active = games.filter((g) => g.status === MEDIA_CFG.activeStatus).length;
+  statsEl.textContent = `共记录 ${games.length} ${MEDIA_CFG.unit}${MEDIA_CFG.itemLabel} · ${MEDIA_CFG.doneStatus} ${finished} ${MEDIA_CFG.unit} · ${MEDIA_CFG.activeStatus} ${active} ${MEDIA_CFG.unit}`;
 }
 
 function renderGames(list) {
   if (!list.length) {
-    gridEl.innerHTML = '<div class="empty-state">没有找到符合条件的游戏记录。</div>';
+    gridEl.innerHTML = `<div class="empty-state">没有找到符合条件的${escapeHtml(MEDIA_CFG.itemLabel)}记录。</div>`;
     return;
   }
 
@@ -124,7 +136,7 @@ function renderGames(list) {
 
       return `
         <article class="card">
-          <div class="cover-wrap" data-edit-id="${id}" role="button" tabindex="0" title="点击修改游戏信息" aria-label="修改 ${title}">
+          <div class="cover-wrap" data-edit-id="${id}" role="button" tabindex="0" title="点击修改${escapeHtml(MEDIA_CFG.itemLabel)}信息" aria-label="修改 ${title}">
             <img src="${cover}" alt="${title} 封面" loading="lazy" />
             <span class="rating-badge"><span class="star">★</span>${rating}/10</span>
             <span class="cover-edit-hint">点击修改</span>
@@ -476,7 +488,7 @@ function openAddDialog() {
   revokePreviewObjectUrl();
   editingGame = null;
   addGameForm.reset();
-  gameDialogTitle.textContent = '新增游戏记录';
+  gameDialogTitle.textContent = `新增${MEDIA_CFG.itemLabel}记录`;
   submitGameBtn.textContent = '提交';
   coverKeepLabel.classList.add('hidden');
   document.getElementById('gameDate').value = getCurrentYearMonth();
@@ -494,7 +506,7 @@ function openEditDialog(gameId) {
   editingGame = game;
   addGameForm.reset();
 
-  gameDialogTitle.textContent = '修改游戏记录';
+  gameDialogTitle.textContent = `修改${MEDIA_CFG.itemLabel}记录`;
   submitGameBtn.textContent = '提交';
   coverKeepLabel.classList.remove('hidden');
 
@@ -613,7 +625,7 @@ addGameForm.addEventListener('submit', async (e) => {
   const isEdit = Boolean(targetEditGame);
 
   if (!genres.length) {
-    setFormStatus('请至少填写一个游戏类型。', 'error');
+    setFormStatus(`请至少填写一个${MEDIA_CFG.itemLabel}类型。`, 'error');
     return;
   }
 
@@ -622,10 +634,14 @@ addGameForm.addEventListener('submit', async (e) => {
   const callBackend = async (action, params = {}) => {
     if (!useWorker) {
       if (action === 'get_games') {
-        return githubApi(config, `data/games.json?ref=${encodeURIComponent(config.branch)}`);
+        return githubApi(
+          config,
+          `${MEDIA_CFG.dataPath}?ref=${encodeURIComponent(config.branch)}&_t=${Date.now()}`,
+          { cache: 'no-store' }
+        );
       }
       if (action === 'put_cover') {
-        return githubApi(config, `covers/${encodeURIComponent(params.filename)}`, {
+        return githubApi(config, `${MEDIA_CFG.coverDir}/${encodeURIComponent(params.filename)}`, {
           method: 'PUT',
           body: JSON.stringify({
             message: params.message,
@@ -634,7 +650,7 @@ addGameForm.addEventListener('submit', async (e) => {
           }),
         });
       }
-      return githubApi(config, 'data/games.json', {
+      return githubApi(config, MEDIA_CFG.dataPath, {
         method: 'PUT',
         body: JSON.stringify({
           message: params.message,
@@ -647,7 +663,12 @@ addGameForm.addEventListener('submit', async (e) => {
 
     while (true) {
       try {
-        return await workerApi(accessCode, { action, ...params });
+        return await workerApi(accessCode, {
+          action,
+          dataPath: MEDIA_CFG.dataPath,
+          coverDir: MEDIA_CFG.coverDir,
+          ...params,
+        });
       } catch (err) {
         if (err.status === 401) {
           clearAccessCode();
@@ -672,15 +693,15 @@ addGameForm.addEventListener('submit', async (e) => {
     } else if (coverMode === 'upload') {
       const file = coverFileInput.files[0];
       if (file) {
-        setFormStatus('正在压缩图片并上传到 covers/ 目录...');
+        setFormStatus(`正在压缩图片并上传到 ${MEDIA_CFG.coverDir}/ 目录...`);
         const { base64, ext, dataUrl } = await compressImageToBase64(file);
         const filename = buildSafeFilename(title, ext);
-        coverPath = `./covers/${filename}`;
+        coverPath = `./${MEDIA_CFG.coverDir}/${filename}`;
         localPreview = dataUrl;
 
         await callBackend('put_cover', {
           filename,
-          message: `${isEdit ? 'Update' : 'Add'} cover: ${filename}`,
+          message: `${isEdit ? 'Update' : 'Add'} ${MEDIA_CFG.idPrefix} cover: ${filename}`,
           content: base64,
         });
       } else {
@@ -690,7 +711,7 @@ addGameForm.addEventListener('submit', async (e) => {
       coverPath = coverUrlInput.value.trim() || DEFAULT_COVER_PATH;
     }
 
-    setFormStatus('正在拉取最新的 data/games.json...');
+    setFormStatus(`正在拉取最新的 ${MEDIA_CFG.dataPath}...`);
     const remoteJson = await callBackend('get_games');
     const currentList = JSON.parse(base64ToUtf8(remoteJson.content));
 
@@ -698,7 +719,7 @@ addGameForm.addEventListener('submit', async (e) => {
     if (isEdit) {
       const idx = currentList.findIndex((item) => String(item.id) === String(targetEditGame.id));
       if (idx === -1) {
-        throw new Error('未在远程仓库中找到该游戏记录，可能已被删除');
+        throw new Error(`未在远程仓库中找到该${MEDIA_CFG.itemLabel}记录，可能已被删除`);
       }
       const updatedGame = {
         ...currentList[idx],
@@ -714,7 +735,7 @@ addGameForm.addEventListener('submit', async (e) => {
       savedId = updatedGame.id;
     } else {
       const newGame = {
-        id: `game-${Date.now()}`,
+        id: `${MEDIA_CFG.idPrefix}-${Date.now()}`,
         title,
         genre: genres,
         status,
@@ -729,7 +750,7 @@ addGameForm.addEventListener('submit', async (e) => {
 
     setFormStatus(isEdit ? '正在提交修改...' : '正在提交...');
     await callBackend('put_games', {
-      message: `${isEdit ? 'Update' : 'Add'} game: ${title}`,
+      message: `${isEdit ? 'Update' : 'Add'} ${MEDIA_CFG.idPrefix}: ${title}`,
       content: utf8ToBase64(JSON.stringify(currentList, null, 2)),
       sha: remoteJson.sha,
     });
