@@ -3,166 +3,222 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ゲーム機歴</title>
+  <title>Elysia 的个人主页</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body>
-  <header class="site-header">
-    <div class="header-top">
-      <div>
-        <h1>ゲーム機歴</h1>
-        <p id="statsBar" class="stats">加载中...</p>
-      </div>
-      <div class="header-actions">
-        <button type="button" id="openSettingsBtn" class="btn btn-secondary hidden">GitHub 设置</button>
-        <button type="button" id="openAddBtn" class="btn btn-primary">+ 新增游戏</button>
-      </div>
-    </div>
-
-    <div class="controls">
-      <input
-        type="search"
-        id="searchInput"
-        placeholder="搜索游戏名、类型或短评..."
-        aria-label="搜索游戏"
+<body class="home-page">
+  <main class="home-main">
+    <!-- 第一块：个人信息 -->
+    <section class="profile-card" aria-label="个人信息">
+      <!-- 可将 src 替换为你的专属头像，例如 ./covers/avatar.jpg -->
+      <img
+        src="./covers/titles.png"
+        alt="个人头像"
+        class="profile-avatar"
       />
-      <select id="genreFilter" aria-label="按类型筛选">
-        <option value="all">全部类型</option>
-      </select>
-      <select id="statusFilter" aria-label="按状态筛选">
-        <option value="all">全部状态</option>
-        <option value="已通关">已通关</option>
-        <option value="在玩">在玩</option>
-        <option value="搁置">搁置</option>
-        <option value="想玩">想玩</option>
-      </select>
-      <select id="sortSelect" aria-label="排序方式">
-        <option value="date-desc">按日期（最新）</option>
-        <option value="rating-desc">按评分（最高）</option>
-        <option value="title-asc">按名称（A-Z）</option>
-      </select>
-    </div>
-  </header>
+      <div class="profile-info">
+        <div class="profile-head">
+          <h1 class="profile-name">Elysia</h1>
+          <a
+            href="https://github.com/elysia0093"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="profile-link"
+          >
+            GitHub ↗
+          </a>
+        </div>
+        <p class="profile-bio">欢迎来到我的个人空间，在这里记录玩过的游戏、生活碎片与喜欢的作品。</p>
+        <div class="profile-tags">
+          <span class="badge">游戏记录</span>
+          <span class="badge">JRPG</span>
+          <span class="badge">Galgame</span>
+        </div>
+      </div>
+    </section>
 
-  <main>
-    <div id="notice" class="notice hidden"></div>
-    <section id="gameGrid" class="grid" aria-live="polite"></section>
+    <!-- 第二块：轮播图 -->
+    <section class="carousel-section" aria-label="精选轮播图">
+      <div class="carousel" id="homeCarousel">
+        <div class="carousel-track" id="carouselTrack">
+          <div class="carousel-slide">
+            <img src="./covers/title/title1.png" alt="精选展示 1" />
+          </div>
+          <div class="carousel-slide">
+            <img src="./covers/title/title2.png" alt="精选展示 2" loading="lazy" />
+          </div>
+          <div class="carousel-slide">
+            <img src="./covers/title/title3.png" alt="精选展示 3" loading="lazy" />
+          </div>
+          <div class="carousel-slide">
+            <img src="./covers/title/title4.png" alt="精选展示 4" loading="lazy" />
+          </div>
+          <div class="carousel-slide">
+            <img src="./covers/title/title5.png" alt="精选展示 5" loading="lazy" />
+          </div>
+        </div>
+
+        <button type="button" class="carousel-btn carousel-prev" id="carouselPrev" aria-label="上一张">
+          ‹
+        </button>
+        <button type="button" class="carousel-btn carousel-next" id="carouselNext" aria-label="下一张">
+          ›
+        </button>
+
+        <div class="carousel-dots" id="carouselDots" aria-label="轮播指示器"></div>
+      </div>
+    </section>
+
+    <!-- 第三块：功能模块 -->
+    <section class="home-section" aria-label="功能模块">
+      <h2 class="section-heading">我的模块</h2>
+      <div class="module-grid">
+        <!-- 游戏记录模块 -->
+        <a href="./games.html" class="module-card">
+          <div class="module-card-head">
+            <span class="module-icon" aria-hidden="true">🎮</span>
+            <span class="module-arrow" aria-hidden="true">→</span>
+          </div>
+          <h3 class="module-title">ゲーム機歴</h3>
+          <p class="module-desc">记录玩过的游戏、类型标签、评分、游玩状态与短评，支持在线新增与修改。</p>
+          <div id="gameModuleStats" class="module-meta">进入游戏记录</div>
+        </a>
+
+        <!-- 音乐模块 -->
+        <a href="./music.html" class="module-card">
+          <div class="module-card-head">
+            <span class="module-icon" aria-hidden="true">🎵</span>
+            <span class="module-arrow" aria-hidden="true">→</span>
+          </div>
+          <h3 class="module-title">我的音乐</h3>
+          <p class="module-desc">收藏喜欢的网易云音乐、歌手与风格分类（纯音乐 / 古典音乐 / ACG音乐），内置旋转专辑播放器。</p>
+          <div id="musicModuleStats" class="module-meta">进入音乐空间</div>
+        </a>
+
+        <!-- 后续新增模块时，复制上方 <a class="module-card"> 块并替换 href 与文案即可 -->
+      </div>
+    </section>
   </main>
 
-  <!-- GitHub 同步设置弹窗 -->
-  <dialog id="settingsDialog" class="modal">
-    <form id="settingsForm" class="modal-form">
-      <h2>GitHub 仓库设置</h2>
-      <p class="modal-tip">配置仅保存在你当前浏览器的本地存储中，不会上传到代码库。</p>
+  <script>
+    // 1. 轮播图逻辑
+    (() => {
+      const carousel = document.getElementById('homeCarousel');
+      const track = document.getElementById('carouselTrack');
+      const prevBtn = document.getElementById('carouselPrev');
+      const nextBtn = document.getElementById('carouselNext');
+      const dotsWrap = document.getElementById('carouselDots');
+      const slides = Array.from(track.children);
+      if (!slides.length) return;
 
-      <label>
-        GitHub 用户名 (Owner)
-        <input type="text" id="ghOwner" placeholder="例如：your-name" required />
-      </label>
-      <label>
-        仓库名 (Repo)
-        <input type="text" id="ghRepo" placeholder="例如：my-game-log" required />
-      </label>
-      <label>
-        分支名 (Branch)
-        <input type="text" id="ghBranch" value="main" required />
-      </label>
-      <label>
-        Fine-grained Token（仅需当前仓库 Contents 读写权限）
-        <input type="password" id="ghToken" placeholder="github_pat_..." required />
-      </label>
+      let current = 0;
+      let timer = null;
+      let touchStartX = 0;
 
-      <div class="modal-actions">
-        <button type="button" id="clearSettingsBtn" class="btn btn-danger">清除配置</button>
-        <div class="modal-actions-right">
-          <button type="button" class="btn btn-secondary" data-close>取消</button>
-          <button type="submit" class="btn btn-primary">保存设置</button>
-        </div>
-      </div>
-    </form>
-  </dialog>
+      const dots = slides.map((_, idx) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'carousel-dot';
+        dot.setAttribute('aria-label', `切换到第 ${idx + 1} 张`);
+        dot.addEventListener('click', () => {
+          goTo(idx);
+          restartAutoPlay();
+        });
+        dotsWrap.appendChild(dot);
+        return dot;
+      });
 
-  <!-- 新增 / 修改游戏弹窗 -->
-  <dialog id="addGameDialog" class="modal">
-    <form id="addGameForm" class="modal-form">
-      <h2 id="gameDialogTitle">新增游戏记录</h2>
+      function goTo(index) {
+        current = (index + slides.length) % slides.length;
+        track.style.transform = `translateX(-${current * 100}%)`;
+        dots.forEach((dot, i) => {
+          dot.classList.toggle('active', i === current);
+          dot.setAttribute('aria-current', i === current ? 'true' : 'false');
+        });
+      }
 
-      <label>
-        游戏名称 *
-        <input type="text" id="gameTitle" placeholder="例如：崩坏：星穹铁道" required />
-      </label>
+      function startAutoPlay() {
+        if (slides.length <= 1) return;
+        stopAutoPlay();
+        timer = setInterval(() => goTo(current + 1), 5000);
+      }
 
-      <label>
-        游戏类型（多个标签用中文或英文逗号隔开） *
-        <input type="text" id="gameGenres" placeholder="例如：JRPG, 回合制, 剧情" required />
-      </label>
+      function stopAutoPlay() {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+      }
 
-      <div class="form-row">
-        <label>
-          状态
-          <select id="gameStatus">
-            <option value="已通关">已通关</option>
-            <option value="在玩">在玩</option>
-            <option value="搁置">搁置</option>
-            <option value="想玩">想玩</option>
-          </select>
-        </label>
-        <label>
-          评分 (0 - 10)
-          <input type="number" id="gameRating" min="0" max="10" step="0.5" value="8" required />
-        </label>
-        <label>
-          记录日期
-          <input type="month" id="gameDate" required />
-        </label>
-      </div>
+      function restartAutoPlay() {
+        stopAutoPlay();
+        startAutoPlay();
+      }
 
-      <fieldset class="cover-fieldset">
-        <legend>封面图方式（可选）</legend>
-        <div class="radio-group">
-          <label id="coverKeepLabel" class="radio-label hidden">
-            <input type="radio" name="coverMode" value="keep" />
-            保持原封面
-          </label>
-          <label class="radio-label">
-            <input type="radio" name="coverMode" value="upload" checked />
-            上传本地图片（存入 covers/）
-          </label>
-          <label class="radio-label">
-            <input type="radio" name="coverMode" value="url" />
-            直接输入图片 URL
-          </label>
-        </div>
+      prevBtn.addEventListener('click', () => {
+        goTo(current - 1);
+        restartAutoPlay();
+      });
 
-        <div id="coverUploadBox">
-          <input type="file" id="gameCoverFile" accept="image/*" />
-          <small class="field-hint">
-            会自动压缩为轻量格式，并按「游戏名_随机数」保存到仓库的 covers/ 目录；不选图将默认使用 covers/titles.png。
-          </small>
-        </div>
+      nextBtn.addEventListener('click', () => {
+        goTo(current + 1);
+        restartAutoPlay();
+      });
 
-        <div id="coverUrlBox" class="hidden">
-          <input type="url" id="gameCoverUrl" placeholder="https://example.com/cover.jpg" />
-          <small class="field-hint">留空将默认使用 covers/titles.png。</small>
-        </div>
+      carousel.addEventListener('mouseenter', stopAutoPlay);
+      carousel.addEventListener('mouseleave', startAutoPlay);
+      carousel.addEventListener('focusin', stopAutoPlay);
+      carousel.addEventListener('focusout', startAutoPlay);
 
-        <img id="coverPreview" class="cover-preview hidden" alt="封面预览" />
-      </fieldset>
+      carousel.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].clientX;
+        stopAutoPlay();
+      }, { passive: true });
 
-      <label>
-        短评
-        <textarea id="gameReview" rows="3" placeholder="写点游玩感受吧..."></textarea>
-      </label>
+      carousel.addEventListener('touchend', (e) => {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(dx) > 40) {
+          goTo(dx < 0 ? current + 1 : current - 1);
+        }
+        startAutoPlay();
+      }, { passive: true });
 
-      <p id="formStatus" class="form-status hidden"></p>
+      goTo(0);
+      startAutoPlay();
+    })();
 
-      <div class="modal-actions modal-actions-right">
-        <button type="button" class="btn btn-secondary" data-close>取消</button>
-        <button type="submit" id="submitGameBtn" class="btn btn-primary">提交并同步到 GitHub</button>
-      </div>
-    </form>
-  </dialog>
+    // 2. 加载游戏与音乐模块统计
+    fetch('./data/games.json', { cache: 'no-cache' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((games) => {
+        if (!Array.isArray(games)) return;
+        const finished = games.filter((g) => g.status === '已通关').length;
+        const playing = games.filter((g) => g.status === '在玩').length;
+        const el = document.getElementById('gameModuleStats');
+        if (el) {
+          el.textContent = `共 ${games.length} 款 · 已通关 ${finished} · 在玩 ${playing}`;
+        }
+      })
+      .catch(() => {});
 
-  <script src="./app.js"></script>
+    fetch('./data/music.json', { cache: 'no-cache' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.songs)) return;
+        const liked = data.songs.filter((s) => s.liked !== false);
+        const artistSet = new Set();
+        liked.forEach((s) => {
+          const list = Array.isArray(s.artists) && s.artists.length
+            ? s.artists
+            : String(s.artist || '').split(/\s*\/\s*/);
+          list.map((a) => a.trim()).filter(Boolean).forEach((a) => artistSet.add(a));
+        });
+        const el = document.getElementById('musicModuleStats');
+        if (el) {
+          el.textContent = `共 ${liked.length} 首喜欢 · ${artistSet.size} 位歌手`;
+        }
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>

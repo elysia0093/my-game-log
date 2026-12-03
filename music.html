@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我的音乐</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="music-page">
+  <header class="site-header music-header">
+    <div class="header-top">
+      <div>
+        <a href="./index.html" class="back-link">← 返回主页</a>
+        <h1>我的音乐</h1>
+        <p id="musicStatsBar" class="stats">加载中...</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="music-main">
+    <div id="musicNotice" class="notice hidden"></div>
+
+    <!-- 上方模块：img2.png 背景 + 旋转黑胶专辑播放器 -->
+    <section class="music-player-hero" aria-label="音乐播放器">
+      <div class="music-player-overlay">
+        <div class="vinyl-stage">
+          <div id="vinylDisc" class="vinyl-disc" aria-hidden="true">
+            <img
+              id="playerCover"
+              src="./covers/titles.png"
+              alt="当前专辑封面"
+              class="vinyl-cover"
+              referrerpolicy="no-referrer"
+            />
+            <span class="vinyl-center-hole"></span>
+          </div>
+        </div>
+
+        <div class="player-info">
+          <div class="player-meta-row">
+            <span id="playerGenreBadge" class="player-pill">网易云音乐</span>
+            <span id="playerQueueInfo" class="player-queue-info">0 / 0</span>
+          </div>
+          <h2 id="playerTitle" class="player-title">请选择一首歌曲</h2>
+          <p id="playerSubtitle" class="player-subtitle">歌手 · 专辑</p>
+        </div>
+
+        <div class="player-progress-wrap">
+          <span id="currentTime" class="player-time">00:00</span>
+          <input
+            type="range"
+            id="progressBar"
+            class="player-progress"
+            min="0"
+            max="100"
+            value="0"
+            step="0.1"
+            aria-label="播放进度"
+          />
+          <span id="totalTime" class="player-time">00:00</span>
+        </div>
+
+        <div class="player-controls">
+          <button type="button" id="prevBtn" class="player-ctrl-btn" title="上一首" aria-label="上一首">
+            ⏮
+          </button>
+          <button type="button" id="playPauseBtn" class="player-ctrl-btn player-play-btn" title="播放 / 暂停" aria-label="播放">
+            ▶
+          </button>
+          <button type="button" id="nextBtn" class="player-ctrl-btn" title="下一首" aria-label="下一首">
+            ⏭
+          </button>
+        </div>
+
+        <audio id="audioPlayer" preload="metadata"></audio>
+      </div>
+    </section>
+
+    <!-- 下方模块：1. 我喜欢  2. 歌手  3. 音乐类型 -->
+    <section class="music-library" aria-label="音乐分类库">
+      <div class="music-tabs" role="tablist" aria-label="音乐板块切换">
+        <button type="button" class="music-tab active" role="tab" aria-selected="true" data-tab="favorites">
+          ❤️ 我喜欢
+        </button>
+        <button type="button" class="music-tab" role="tab" aria-selected="false" data-tab="artists">
+          🎤 歌手
+        </button>
+        <button type="button" class="music-tab" role="tab" aria-selected="false" data-tab="genres">
+          🎼 音乐类型
+        </button>
+      </div>
+
+      <!-- 1. 我喜欢 -->
+      <div id="tab-favorites" class="music-panel" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <h3>我喜欢的音乐</h3>
+            <p id="favoritesSubtitle" class="panel-subtitle">共 0 首</p>
+          </div>
+          <button type="button" id="playAllFavoritesBtn" class="btn btn-primary btn-sm">▶ 播放全部</button>
+        </div>
+        <div id="favoritesList" class="song-list"></div>
+      </div>
+
+      <!-- 2. 歌手 -->
+      <div id="tab-artists" class="music-panel hidden" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <h3>我喜欢的歌手</h3>
+            <p class="panel-subtitle">点击歌手查看该歌手下我喜欢的音乐</p>
+          </div>
+        </div>
+        <div id="artistGrid" class="artist-grid"></div>
+
+        <div id="artistSongsSection" class="sub-songs-section hidden">
+          <div class="panel-header">
+            <div>
+              <h3 id="selectedArtistTitle">歌手歌曲</h3>
+              <p id="selectedArtistMeta" class="panel-subtitle"></p>
+            </div>
+            <button type="button" id="playArtistSongsBtn" class="btn btn-primary btn-sm">▶ 播放全部</button>
+          </div>
+          <div id="artistSongList" class="song-list"></div>
+        </div>
+      </div>
+
+      <!-- 3. 音乐类型 -->
+      <div id="tab-genres" class="music-panel hidden" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <h3>音乐类型</h3>
+            <p class="panel-subtitle">选择分类查看对应类型下我喜欢的音乐</p>
+          </div>
+        </div>
+        <div id="genreGrid" class="genre-grid"></div>
+
+        <div id="genreSongsSection" class="sub-songs-section hidden">
+          <div class="panel-header">
+            <div>
+              <h3 id="selectedGenreTitle">类型歌曲</h3>
+              <p id="selectedGenreMeta" class="panel-subtitle"></p>
+            </div>
+            <button type="button" id="playGenreSongsBtn" class="btn btn-primary btn-sm">▶ 播放全部</button>
+          </div>
+          <div id="genreSongList" class="song-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./music.js"></script>
+</body>
+</html>
