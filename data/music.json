@@ -9,6 +9,20 @@
   "artists": [],
   "songs": [
     {
+      "id": "track-1796307738988",
+      "neteaseId": "",
+      "title": "再度和你 With You Once More",
+      "artist": "HOYO-MiX",
+      "artists": [
+        "HOYO-MiX"
+      ],
+      "album": "崩坏星穹铁道-行于命途5 Experience the Paths Vol.5",
+      "genre": "ACG音乐",
+      "cover": "https://raw.githubusercontent.com/elysia0093/music-assets/main/covers/music/%E5%86%8D%E5%BA%A6%E5%92%8C%E4%BD%A0-With-You-Once-More_945397.webp",
+      "liked": true,
+      "audioUrl": "https://raw.githubusercontent.com/elysia0093/music-assets/main/audio/%E5%86%8D%E5%BA%A6%E5%92%8C%E4%BD%A0-With-You-Once-More_195517.mp3"
+    },
+    {
       "id": "track-1796306572462",
       "neteaseId": "",
       "title": "カタシロと願い",
