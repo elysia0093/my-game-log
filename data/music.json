@@ -9,6 +9,20 @@
   "artists": [],
   "songs": [
     {
+      "id": "track-1796307872433",
+      "neteaseId": "",
+      "title": "夜明け",
+      "artist": "菊谷知樹",
+      "artists": [
+        "菊谷知樹"
+      ],
+      "album": "変態王子と笑わない猫。 第2巻 キャラクターソング&サントラ収録CD",
+      "genre": "ACG音乐",
+      "cover": "https://raw.githubusercontent.com/elysia0093/music-assets/main/covers/music/%E5%A4%9C%E6%98%8E%E3%81%91_543822.webp",
+      "liked": true,
+      "audioUrl": "https://raw.githubusercontent.com/elysia0093/music-assets/main/audio/%E5%A4%9C%E6%98%8E%E3%81%91_802087.mp3"
+    },
+    {
       "id": "track-1796307738988",
       "neteaseId": "",
       "title": "再度和你 With You Once More",
