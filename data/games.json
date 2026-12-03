@@ -1,5 +1,17 @@
 [
   {
+    "id": "game-1796297500015",
+    "title": "blacksouls2",
+    "genre": [
+      "RPG"
+    ],
+    "status": "已通关",
+    "rating": 10,
+    "finishDate": "2026-11",
+    "cover": "./covers/blacksouls2_130541.webp",
+    "review": ""
+  },
+  {
     "id": "game-1796200704713",
     "title": "1",
     "genre": [
