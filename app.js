@@ -1,6 +1,14 @@
 let allGames = [];
 const GH_CONFIG_KEY = 'game_log_github_config';
+const ACCESS_CODE_KEY = 'game_log_access_code';
 const DEFAULT_COVER_PATH = './covers/titles.png';
+const FIXED_GH_REPO = {
+  owner: 'elysia0093',
+  repo: 'my-game-log',
+  branch: 'main',
+};
+// 部署好 worker/cloudflare-worker.js 后，把 Worker 网址填到这里（例如：'https://my-game-log-api.xxx.workers.dev'）
+const WORKER_URL = '';
 
 const gridEl = document.getElementById('gameGrid');
 const statsEl = document.getElementById('statsBar');
@@ -13,8 +21,12 @@ const sortEl = document.getElementById('sortSelect');
 // 弹窗与表单元素
 const settingsDialog = document.getElementById('settingsDialog');
 const addGameDialog = document.getElementById('addGameDialog');
+const codeDialog = document.getElementById('codeDialog');
 const settingsForm = document.getElementById('settingsForm');
 const addGameForm = document.getElementById('addGameForm');
+const codeForm = document.getElementById('codeForm');
+const accessCodeInput = document.getElementById('accessCodeInput');
+const codeStatusEl = document.getElementById('codeStatus');
 const gameDialogTitle = document.getElementById('gameDialogTitle');
 const coverKeepLabel = document.getElementById('coverKeepLabel');
 const coverUploadBox = document.getElementById('coverUploadBox');
@@ -166,15 +178,30 @@ function applyFilters() {
 // ===== GitHub 配置与工具函数 =====
 
 function loadGhConfig() {
+  let saved = null;
   try {
-    return JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || 'null');
+    saved = JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || 'null');
   } catch {
-    return null;
+    saved = null;
   }
+  return {
+    owner: FIXED_GH_REPO.owner,
+    repo: FIXED_GH_REPO.repo,
+    branch: FIXED_GH_REPO.branch,
+    token: saved?.token || '',
+  };
 }
 
 function saveGhConfig(config) {
-  localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(config));
+  localStorage.setItem(
+    GH_CONFIG_KEY,
+    JSON.stringify({
+      owner: FIXED_GH_REPO.owner,
+      repo: FIXED_GH_REPO.repo,
+      branch: FIXED_GH_REPO.branch,
+      token: config.token || '',
+    })
+  );
 }
 
 function utf8ToBase64(str) {
@@ -254,6 +281,75 @@ function compressImageToBase64(file, maxWidth = 800) {
   });
 }
 
+function loadAccessCode() {
+  return (localStorage.getItem(ACCESS_CODE_KEY) || '').trim();
+}
+
+function saveAccessCode(code) {
+  localStorage.setItem(ACCESS_CODE_KEY, String(code || '').trim());
+}
+
+function clearAccessCode() {
+  localStorage.removeItem(ACCESS_CODE_KEY);
+}
+
+function promptAccessCode(errorMessage = '') {
+  return new Promise((resolve) => {
+    codeForm.reset();
+    if (errorMessage) {
+      codeStatusEl.textContent = errorMessage;
+      codeStatusEl.className = 'form-status error';
+      codeStatusEl.classList.remove('hidden');
+    } else {
+      codeStatusEl.classList.add('hidden');
+    }
+
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      codeForm.removeEventListener('submit', onSubmit);
+      codeDialog.removeEventListener('close', onClose);
+      resolve(value);
+    };
+
+    const onSubmit = (e) => {
+      e.preventDefault();
+      const val = accessCodeInput.value.trim();
+      if (!val) return;
+      saveAccessCode(val);
+      codeDialog.close();
+      finish(val);
+    };
+
+    const onClose = () => finish('');
+
+    codeForm.addEventListener('submit', onSubmit);
+    codeDialog.addEventListener('close', onClose);
+    codeDialog.showModal();
+    accessCodeInput.focus();
+  });
+}
+
+async function workerApi(accessCode, payload) {
+  const res = await fetch(WORKER_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Access-Code': accessCode,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(body.message || `服务错误 (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
+
 async function githubApi(config, apiPath, options = {}) {
   const url = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${apiPath}`;
   const res = await fetch(url, {
@@ -288,21 +384,20 @@ document.querySelectorAll('[data-close]').forEach((btn) => {
   });
 });
 
-document.getElementById('openSettingsBtn').addEventListener('click', () => {
+function openSettingsDialog() {
   const cfg = loadGhConfig();
-  document.getElementById('ghOwner').value = cfg?.owner || '';
-  document.getElementById('ghRepo').value = cfg?.repo || '';
-  document.getElementById('ghBranch').value = cfg?.branch || 'main';
-  document.getElementById('ghToken').value = cfg?.token || '';
+  document.getElementById('ghOwner').value = cfg.owner;
+  document.getElementById('ghRepo').value = cfg.repo;
+  document.getElementById('ghBranch').value = cfg.branch;
+  document.getElementById('ghToken').value = cfg.token;
   settingsDialog.showModal();
-});
+}
+
+document.getElementById('openSettingsBtn').addEventListener('click', openSettingsDialog);
 
 settingsForm.addEventListener('submit', (e) => {
   e.preventDefault();
   saveGhConfig({
-    owner: document.getElementById('ghOwner').value.trim(),
-    repo: document.getElementById('ghRepo').value.trim(),
-    branch: document.getElementById('ghBranch').value.trim() || 'main',
     token: document.getElementById('ghToken').value.trim(),
   });
   settingsDialog.close();
@@ -311,7 +406,9 @@ settingsForm.addEventListener('submit', (e) => {
 document.getElementById('clearSettingsBtn').addEventListener('click', () => {
   localStorage.removeItem(GH_CONFIG_KEY);
   settingsForm.reset();
-  document.getElementById('ghBranch').value = 'main';
+  document.getElementById('ghOwner').value = FIXED_GH_REPO.owner;
+  document.getElementById('ghRepo').value = FIXED_GH_REPO.repo;
+  document.getElementById('ghBranch').value = FIXED_GH_REPO.branch;
   settingsDialog.close();
 });
 
@@ -380,7 +477,7 @@ function openAddDialog() {
   editingGame = null;
   addGameForm.reset();
   gameDialogTitle.textContent = '新增游戏记录';
-  submitGameBtn.textContent = '提交并同步到 GitHub';
+  submitGameBtn.textContent = '提交';
   coverKeepLabel.classList.add('hidden');
   document.getElementById('gameDate').value = getCurrentYearMonth();
   setCoverMode('upload');
@@ -398,7 +495,7 @@ function openEditDialog(gameId) {
   addGameForm.reset();
 
   gameDialogTitle.textContent = '修改游戏记录';
-  submitGameBtn.textContent = '保存修改并同步到 GitHub';
+  submitGameBtn.textContent = '提交';
   coverKeepLabel.classList.remove('hidden');
 
   document.getElementById('gameTitle').value = game.title || '';
@@ -480,9 +577,24 @@ coverUrlInput.addEventListener('input', () => {
 addGameForm.addEventListener('submit', async (e) => {
   e.preventDefault();
 
+  const useWorker = Boolean(WORKER_URL.trim());
   const config = loadGhConfig();
-  if (!config || !config.owner || !config.repo || !config.token) {
-    setFormStatus('请先点击右上角「GitHub 设置」填写仓库信息和 Token！', 'error');
+  let accessCode = '';
+
+  if (useWorker) {
+    accessCode = loadAccessCode();
+    if (!accessCode) {
+      accessCode = await promptAccessCode();
+      if (!accessCode) {
+        return;
+      }
+    }
+  } else if (!config.token) {
+    setFormStatus(
+      '尚未配置 Cloudflare Worker 地址（app.js 中的 WORKER_URL），也未保存本地 Token。',
+      'error'
+    );
+    openSettingsDialog();
     return;
   }
 
@@ -507,6 +619,49 @@ addGameForm.addEventListener('submit', async (e) => {
 
   submitGameBtn.disabled = true;
 
+  const callBackend = async (action, params = {}) => {
+    if (!useWorker) {
+      if (action === 'get_games') {
+        return githubApi(config, `data/games.json?ref=${encodeURIComponent(config.branch)}`);
+      }
+      if (action === 'put_cover') {
+        return githubApi(config, `covers/${encodeURIComponent(params.filename)}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            message: params.message,
+            content: params.content,
+            branch: config.branch,
+          }),
+        });
+      }
+      return githubApi(config, 'data/games.json', {
+        method: 'PUT',
+        body: JSON.stringify({
+          message: params.message,
+          content: params.content,
+          sha: params.sha,
+          branch: config.branch,
+        }),
+      });
+    }
+
+    while (true) {
+      try {
+        return await workerApi(accessCode, { action, ...params });
+      } catch (err) {
+        if (err.status === 401) {
+          clearAccessCode();
+          accessCode = await promptAccessCode('密码错误，请重新输入 4 位密码');
+          if (!accessCode) {
+            throw new Error('已取消密码验证');
+          }
+          continue;
+        }
+        throw err;
+      }
+    }
+  };
+
   try {
     let coverPath = '';
     let localPreview = '';
@@ -523,13 +678,10 @@ addGameForm.addEventListener('submit', async (e) => {
         coverPath = `./covers/${filename}`;
         localPreview = dataUrl;
 
-        await githubApi(config, `covers/${encodeURIComponent(filename)}`, {
-          method: 'PUT',
-          body: JSON.stringify({
-            message: `${isEdit ? 'Update' : 'Add'} cover: ${filename}`,
-            content: base64,
-            branch: config.branch,
-          }),
+        await callBackend('put_cover', {
+          filename,
+          message: `${isEdit ? 'Update' : 'Add'} cover: ${filename}`,
+          content: base64,
         });
       } else {
         coverPath = DEFAULT_COVER_PATH;
@@ -539,10 +691,7 @@ addGameForm.addEventListener('submit', async (e) => {
     }
 
     setFormStatus('正在拉取最新的 data/games.json...');
-    const remoteJson = await githubApi(
-      config,
-      `data/games.json?ref=${encodeURIComponent(config.branch)}`
-    );
+    const remoteJson = await callBackend('get_games');
     const currentList = JSON.parse(base64ToUtf8(remoteJson.content));
 
     let savedId = '';
@@ -578,15 +727,11 @@ addGameForm.addEventListener('submit', async (e) => {
       savedId = newGame.id;
     }
 
-    setFormStatus(isEdit ? '正在提交修改后的游戏记录到 GitHub...' : '正在提交新的游戏记录到 GitHub...');
-    await githubApi(config, 'data/games.json', {
-      method: 'PUT',
-      body: JSON.stringify({
-        message: `${isEdit ? 'Update' : 'Add'} game: ${title}`,
-        content: utf8ToBase64(JSON.stringify(currentList, null, 2)),
-        sha: remoteJson.sha,
-        branch: config.branch,
-      }),
+    setFormStatus(isEdit ? '正在提交修改...' : '正在提交...');
+    await callBackend('put_games', {
+      message: `${isEdit ? 'Update' : 'Add'} game: ${title}`,
+      content: utf8ToBase64(JSON.stringify(currentList, null, 2)),
+      sha: remoteJson.sha,
     });
 
     // 立即更新当前页面展示（新图用本地预览图顶上，并保留其他未部署图片的本地预览）
@@ -612,14 +757,14 @@ addGameForm.addEventListener('submit', async (e) => {
 
     setFormStatus(
       isEdit
-        ? '修改已同步！GitHub Pages 会在约 30～60 秒后完成自动部署。'
-        : '同步成功！GitHub Pages 会在约 30～60 秒后完成自动部署。',
+        ? '修改提交成功！约 30～60 秒后页面自动更新。'
+        : '提交成功！约 30～60 秒后页面自动更新。',
       'success'
     );
     clearDialogCloseTimer();
     dialogCloseTimer = setTimeout(() => addGameDialog.close(), 1200);
   } catch (err) {
-    setFormStatus(`同步失败：${err.message}`, 'error');
+    setFormStatus(`提交失败：${err.message}`, 'error');
     console.error(err);
   } finally {
     submitGameBtn.disabled = false;

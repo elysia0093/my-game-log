@@ -58,11 +58,11 @@
 
       <label>
         GitHub 用户名 (Owner)
-        <input type="text" id="ghOwner" placeholder="例如：your-name" required />
+        <input type="text" id="ghOwner" value="elysia0093" required />
       </label>
       <label>
         仓库名 (Repo)
-        <input type="text" id="ghRepo" placeholder="例如：my-game-log" required />
+        <input type="text" id="ghRepo" value="my-game-log" required />
       </label>
       <label>
         分支名 (Branch)
@@ -159,7 +159,35 @@
 
       <div class="modal-actions modal-actions-right">
         <button type="button" class="btn btn-secondary" data-close>取消</button>
-        <button type="submit" id="submitGameBtn" class="btn btn-primary">提交并同步到 GitHub</button>
+        <button type="submit" id="submitGameBtn" class="btn btn-primary">提交</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 新设备首次验证 4 位密码弹窗 -->
+  <dialog id="codeDialog" class="modal">
+    <form id="codeForm" class="modal-form">
+      <h2>输入访问密码</h2>
+      <p class="modal-tip">新设备首次提交需要输入 4 位密码，验证通过后会自动记住，以后无需再输入。</p>
+
+      <label>
+        4 位密码
+        <input
+          type="password"
+          id="accessCodeInput"
+          inputmode="numeric"
+          maxlength="16"
+          placeholder="请输入 4 位密码"
+          autocomplete="off"
+          required
+        />
+      </label>
+
+      <p id="codeStatus" class="form-status hidden"></p>
+
+      <div class="modal-actions modal-actions-right">
+        <button type="button" class="btn btn-secondary" data-close>取消</button>
+        <button type="submit" class="btn btn-primary">确认</button>
       </div>
     </form>
   </dialog>
