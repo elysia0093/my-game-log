@@ -9,6 +9,20 @@
   "artists": [],
   "songs": [
     {
+      "id": "track-1796306572462",
+      "neteaseId": "",
+      "title": "カタシロと願い",
+      "artist": "松本文紀",
+      "artists": [
+        "松本文紀"
+      ],
+      "album": "GINKA サウンドトラックCD",
+      "genre": "ACG音乐",
+      "cover": "https://raw.githubusercontent.com/elysia0093/music-assets/main/covers/music/%E3%82%AB%E3%82%BF%E3%82%B7%E3%83%AD%E3%81%A8%E9%A1%98%E3%81%84_968330.webp",
+      "liked": true,
+      "audioUrl": "https://raw.githubusercontent.com/elysia0093/music-assets/main/audio/%E3%82%AB%E3%82%BF%E3%82%B7%E3%83%AD%E3%81%A8%E9%A1%98%E3%81%84_760050.mp3"
+    },
+    {
       "id": "ncm-2077749631",
       "neteaseId": "2077749631",
       "title": "虚無の先で愛を見つける-Piano ver",
